@@ -1,0 +1,289 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import { AnimatePresence, MotionConfig } from "motion/react";
+import { CheckCircle, ShieldCheck } from "@phosphor-icons/react";
+import { ApiError, askGovGuide, fetchOfficialSources } from "@/lib/api";
+import { MOCK_OFFICIAL_SOURCES } from "@/lib/mock-data";
+import type {
+  AskResponse,
+  OfficialSource,
+  ServiceCategory,
+  SimulatedApiScenario,
+} from "@/lib/types";
+import { AnswerCard } from "./AnswerCard";
+import { ColdStartLoader } from "./ColdStartLoader";
+import { DevStateSimulator } from "./DevStateSimulator";
+import { ApiErrorAlert, SafeFallbackCard } from "./FallbackAndErrorStates";
+import { Header } from "./Header";
+import { OfficialSourcesDrawer } from "./OfficialSourcesDrawer";
+import { PiiSafetyBanner } from "./PiiSafetyBanner";
+import { ReportOutdatedModal } from "./ReportOutdatedModal";
+import { ServiceCardsGrid } from "./ServiceCardsGrid";
+import { SmartSearchBar } from "./SmartSearchBar";
+
+export function CitizenAssistantShell() {
+  const [selectedService, setSelectedService] = useState<ServiceCategory | null>(
+    null
+  );
+  const [query, setQuery] = useState("");
+  const [lastSubmittedQuery, setLastSubmittedQuery] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [answer, setAnswer] = useState<AskResponse | null>(null);
+  const [queryRunId, setQueryRunId] = useState(0);
+  const [apiError, setApiError] = useState<{
+    status: number;
+    message: string;
+    retryAfterSeconds?: number;
+  } | null>(null);
+
+  const [sources, setSources] = useState<OfficialSource[]>(MOCK_OFFICIAL_SOURCES);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [scenario, setScenario] = useState<SimulatedApiScenario>("auto");
+
+  const resultsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetchOfficialSources()
+      .then((res) => {
+        if (active && res.sources.length > 0) {
+          setSources(res.sources);
+        }
+      })
+      .catch(() => {
+        // Keep fallback sources list cleanly
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const executeQuery = async (
+    queryText: string,
+    category?: ServiceCategory
+  ) => {
+    setIsLoading(true);
+    setApiError(null);
+    setLastSubmittedQuery(queryText);
+
+    try {
+      const res = await askGovGuide(
+        {
+          query: queryText,
+          service_category: category,
+        },
+        scenario
+      );
+      setAnswer(res);
+      setQueryRunId((n) => n + 1);
+      window.setTimeout(() => {
+        resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 80);
+    } catch (err) {
+      setAnswer(null);
+      setQueryRunId((n) => n + 1);
+      if (err instanceof ApiError) {
+        setApiError({
+          status: err.status,
+          message: err.message,
+          retryAfterSeconds: err.retryAfterSeconds,
+        });
+      } else {
+        setApiError({
+          status: 503,
+          message:
+            "Unable to reach the verification server. Please check your connection and try again.",
+        });
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleResetHome = () => {
+    setSelectedService(null);
+    setQuery("");
+    setAnswer(null);
+    setApiError(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const activeSourceCount = sources.filter((s) => s.status === "active").length;
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="flex min-h-screen flex-col">
+        <Header
+          activeSourceCount={activeSourceCount}
+          onOpenSources={() => setSourcesOpen(true)}
+          onResetHome={handleResetHome}
+        />
+        <PiiSafetyBanner />
+
+        <main
+          id="main-content"
+          className="mx-auto w-full max-w-5xl flex-1 space-y-8 px-3 pt-7 pb-24 sm:px-6 sm:pt-10"
+        >
+          {/* Compact Trust-First Hero */}
+          <section className="mx-auto max-w-3xl space-y-3 text-center">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-accent/25 bg-accent-soft px-3 py-1 text-xs font-bold text-accent">
+              <ShieldCheck size={14} weight="fill" aria-hidden="true" />
+              <span>Zero-Cost • Source-Verified • Anti-Hallucination</span>
+            </div>
+
+            <h1 className="font-display text-2xl leading-tight font-extrabold tracking-tight text-foreground text-balance sm:text-4xl">
+              Complete Government Paperwork Right on Your First Visit
+            </h1>
+
+            <p className="mx-auto max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+              Get step-by-step official instructions, interactive document
+              checklists, clickable government portal links, and visible{" "}
+              <span className="font-semibold text-foreground">Last Verified</span>{" "}
+              dates — without searching confusing portals.
+            </p>
+          </section>
+
+          {/* 4 Service Quick-Select Spotlight Cards */}
+          <ServiceCardsGrid
+            selectedService={selectedService}
+            onSelectService={setSelectedService}
+          />
+
+          {/* Command Search Input + Live PII Guardrail + Sample Chips */}
+          <section aria-label="Ask GovGuide search">
+            <SmartSearchBar
+              query={query}
+              onQueryChange={setQuery}
+              selectedService={selectedService}
+              onSelectService={setSelectedService}
+              onSubmit={executeQuery}
+              isLoading={isLoading}
+            />
+          </section>
+
+          {/* Dynamic Results Area (Loader / Grounded Answer / Safe Fallback / Error) */}
+          <div ref={resultsRef} className="scroll-mt-24">
+            <AnimatePresence mode="wait">
+              {isLoading && <ColdStartLoader key="loader" />}
+
+              {!isLoading && apiError && (
+                <ApiErrorAlert
+                  key={`error-${queryRunId}-${apiError.status}`}
+                  status={apiError.status}
+                  message={apiError.message}
+                  retryAfterSeconds={apiError.retryAfterSeconds}
+                  onRetry={() => {
+                    if (lastSubmittedQuery) {
+                      executeQuery(
+                        lastSubmittedQuery,
+                        selectedService ?? undefined
+                      );
+                    }
+                  }}
+                />
+              )}
+
+              {!isLoading && !apiError && answer && answer.found && (
+                <AnswerCard
+                  key={`answer-${queryRunId}`}
+                  response={answer}
+                  queryText={lastSubmittedQuery}
+                  onOpenReport={() => setReportOpen(true)}
+                />
+              )}
+
+              {!isLoading && !apiError && answer && !answer.found && (
+                <SafeFallbackCard
+                  key={`fallback-${queryRunId}`}
+                  response={answer}
+                  onTrySuggested={(prompt, cat) => {
+                    setSelectedService(cat);
+                    setQuery(prompt);
+                    executeQuery(prompt, cat);
+                  }}
+                />
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Compact Trust Pillars Footer Note (shown before first search to avoid empty space) */}
+          {!answer && !isLoading && !apiError && (
+            <section
+              aria-label="GovGuide safety guarantees"
+              className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-3"
+            >
+              {[
+                {
+                  title: "Official Portals Only",
+                  body: "Strictly grounded in active NADRA, DGIP, Excise, and e-Khidmat guides — never social media rumors.",
+                },
+                {
+                  title: "Zero Personal Data Stored",
+                  body: "Automatic client & server filters block CNIC, Passport, and OTP inputs before they leave your screen.",
+                },
+                {
+                  title: "Daily Verification Checks",
+                  body: "Every guide displays a Last Verified date and lets citizens flag outdated fees or rules in one click.",
+                },
+              ].map((pillar) => (
+                <div
+                  key={pillar.title}
+                  className="rounded-2xl border border-border bg-surface/80 p-4"
+                >
+                  <div className="flex items-center gap-2">
+                    <CheckCircle
+                      size={17}
+                      weight="fill"
+                      className="shrink-0 text-accent"
+                      aria-hidden="true"
+                    />
+                    <h2 className="font-display text-sm font-bold text-foreground">
+                      {pillar.title}
+                    </h2>
+                  </div>
+                  <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                    {pillar.body}
+                  </p>
+                </div>
+              ))}
+            </section>
+          )}
+        </main>
+
+        <footer className="no-print border-t border-border bg-surface/80 py-5">
+          <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-3 text-center text-xs text-muted-foreground sm:flex-row sm:px-6 sm:text-left">
+            <p>
+              <strong className="font-semibold text-foreground">GovGuide MVP</strong>{" "}
+              — Source-verified citizen guidance. Always confirm final fees on the
+              linked official portal.
+            </p>
+            <button
+              type="button"
+              onClick={() => setSourcesOpen(true)}
+              className="cursor-pointer font-semibold text-accent underline-offset-4 hover:underline"
+            >
+              View {sources.length} Official Sources
+            </button>
+          </div>
+        </footer>
+
+        <ReportOutdatedModal
+          open={reportOpen}
+          onOpenChange={setReportOpen}
+          response={answer}
+          queryText={lastSubmittedQuery}
+        />
+
+        <OfficialSourcesDrawer
+          open={sourcesOpen}
+          onOpenChange={setSourcesOpen}
+          sources={sources}
+        />
+
+        <DevStateSimulator scenario={scenario} onChangeScenario={setScenario} />
+      </div>
+    </MotionConfig>
+  );
+}
