@@ -1,0 +1,258 @@
+from __future__ import annotations
+
+import logging
+import uuid
+from datetime import datetime, timezone
+from typing import Optional
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+
+from app.core.auth import AuthenticatedUser, require_admin
+from app.core.cache import invalidate_department_cache
+from app.core.config import DEPARTMENT_META, normalize_department
+from app.core.schemas import AdminReportPatchRequest, AdminTextUploadRequest
+from app.db.supabase_client import get_supabase_client
+from app.ingestion.chunker import chunk_document
+from app.ingestion.parser import compute_sha256, parse_frontmatter_markdown, parse_pdf_bytes
+from app.retrieval.bm25_index import get_bm25_store
+from app.retrieval.pgvector_store import supersede_department_pgvector, upsert_chunks_pgvector
+
+logger = logging.getLogger(__name__)
+router = APIRouter(
+    prefix="/api/admin",
+    tags=["admin"],
+    dependencies=[Depends(require_admin)],
+)
+
+
+def _validate_dept(slug: str) -> str:
+    dept = normalize_department(slug)
+    if not dept or dept not in DEPARTMENT_META:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Unknown department '{slug}'. Must be one of: {list(DEPARTMENT_META.keys())}",
+        )
+    return dept
+
+
+@router.get("/departments/{slug}/docs")
+async def list_department_docs(
+    slug: str,
+    admin: AuthenticatedUser = Depends(require_admin),
+) -> dict:
+    dept = _validate_dept(slug)
+    sb = get_supabase_client()
+    if sb is None:
+        return {"department": dept, "documents": []}
+
+    res = (
+        sb.table("documents")
+        .select("*")
+        .eq("department_slug", dept)
+        .order("version", desc=True)
+        .execute()
+    )
+    return {"department": dept, "documents": res.data or []}
+
+
+@router.post("/departments/{slug}/upload", status_code=201)
+async def upload_department_guide(
+    slug: str,
+    title: Optional[str] = Form(default=None),
+    source_url: Optional[str] = Form(default=None),
+    content: Optional[str] = Form(default=None),
+    file: Optional[UploadFile] = File(default=None),
+    admin: AuthenticatedUser = Depends(require_admin),
+) -> dict:
+    """
+    Upload a new PDF/Markdown/text guide for a single department.
+    Computes SHA-256, marks previous version status='superseded' in Postgres, Qdrant & BM25,
+    re-indexes only the changed department, and invalidates department query_cache.
+    """
+    dept = _validate_dept(slug)
+    meta = DEPARTMENT_META[dept]
+    resolved_url = source_url or meta["official_portal_url"]
+    source_mode = "curated_md"
+
+    if file is not None:
+        raw_bytes = await file.read()
+        filename = (file.filename or "").lower()
+        if filename.endswith(".pdf"):
+            parsed = parse_pdf_bytes(raw_bytes, resolved_url, title=title or file.filename)
+            text_body = parsed.text
+            doc_title = title or parsed.title
+            content_hash = parsed.content_hash
+            source_mode = "live_pdf"
+        else:
+            raw_text = raw_bytes.decode("utf-8", errors="replace")
+            parsed = parse_frontmatter_markdown(raw_text, default_url=resolved_url)
+            text_body = parsed.text
+            doc_title = title or parsed.title
+            content_hash = parsed.content_hash
+    elif content:
+        parsed = parse_frontmatter_markdown(content, default_url=resolved_url)
+        text_body = parsed.text
+        doc_title = title or parsed.title
+        content_hash = parsed.content_hash
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Provide either a PDF/Markdown file or text content.",
+        )
+
+    doc_id = str(uuid.uuid4())
+    next_version = 1
+    sb = get_supabase_client()
+    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+    if sb is not None:
+        dept_row = sb.table("departments").select("id").eq("slug", dept).limit(1).execute()
+        if not dept_row.data:
+            raise HTTPException(status_code=500, detail="Department row missing in Supabase.")
+        dept_id = dept_row.data[0]["id"]
+
+        existing = (
+            sb.table("documents")
+            .select("version")
+            .eq("department_slug", dept)
+            .order("version", desc=True)
+            .limit(1)
+            .execute()
+        )
+        if existing.data:
+            next_version = int(existing.data[0]["version"]) + 1
+
+        # Supersede prior active versions in Postgres
+        sb.table("documents").update({"status": "superseded"}).eq(
+            "department_slug", dept
+        ).eq("status", "active").execute()
+
+        inserted = (
+            sb.table("documents")
+            .insert(
+                {
+                    "id": doc_id,
+                    "department_id": dept_id,
+                    "department_slug": dept,
+                    "title": doc_title,
+                    "source_url": resolved_url,
+                    "source_mode": source_mode,
+                    "content_hash": content_hash,
+                    "version": next_version,
+                    "status": "active",
+                }
+            )
+            .execute()
+        )
+        if inserted.data:
+            doc_id = str(inserted.data[0]["id"])
+
+    # Chunk & re-index in Qdrant + BM25, superseding previous versions
+    chunks = chunk_document(
+        doc_id=doc_id,
+        department=dept,
+        service_type=dept,
+        jurisdiction=meta["jurisdiction"],
+        source_title=doc_title,
+        source_url=resolved_url,
+        content_hash=content_hash,
+        text=text_body,
+        version=next_version,
+        status="active",
+        effective_date=today_str,
+        last_verified=today_str,
+    )
+
+    supersede_department_pgvector(dept, exclude_doc_id=doc_id)
+    pg_count = await upsert_chunks_pgvector(chunks)
+
+    bm25 = get_bm25_store()
+    bm25.supersede_department(dept, exclude_doc_id=doc_id)
+    bm25.add_chunks(chunks)
+
+    invalidate_department_cache(dept)
+
+    return {
+        "status": "indexed",
+        "department": dept,
+        "document_id": doc_id,
+        "version": next_version,
+        "content_hash": content_hash,
+        "chunks_created": len(chunks),
+        "pgvector_upserted": pg_count,
+    }
+
+
+@router.post("/departments/{slug}/re-index")
+async def reindex_department(
+    slug: str,
+    body: Optional[AdminTextUploadRequest] = None,
+    admin: AuthenticatedUser = Depends(require_admin),
+) -> dict:
+    dept = _validate_dept(slug)
+    invalidate_department_cache(dept)
+    if body is not None:
+        content_hash = compute_sha256(body.content)
+        doc_id = str(uuid.uuid4())
+        meta = DEPARTMENT_META[dept]
+        today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        chunks = chunk_document(
+            doc_id=doc_id,
+            department=dept,
+            service_type=dept,
+            jurisdiction=meta["jurisdiction"],
+            source_title=body.title,
+            source_url=body.source_url,
+            content_hash=content_hash,
+            text=body.content,
+            version=1,
+            status="active",
+            effective_date=body.effective_date or today_str,
+            last_verified=today_str,
+        )
+        supersede_department_pgvector(dept, exclude_doc_id=doc_id)
+        pg_count = await upsert_chunks_pgvector(chunks)
+        bm25 = get_bm25_store()
+        bm25.supersede_department(dept, exclude_doc_id=doc_id)
+        bm25.add_chunks(chunks)
+        return {
+            "status": "reindexed",
+            "department": dept,
+            "chunks_created": len(chunks),
+            "pgvector_upserted": pg_count,
+        }
+
+    return {"status": "cache_cleared", "department": dept}
+
+
+@router.get("/reports")
+async def list_reports(
+    status_filter: Optional[str] = None,
+    admin: AuthenticatedUser = Depends(require_admin),
+) -> dict:
+    sb = get_supabase_client()
+    if sb is None:
+        return {"reports": []}
+    query = sb.table("outdated_reports").select("*").order("created_at", desc=True)
+    if status_filter:
+        query = query.eq("status", status_filter)
+    res = query.execute()
+    return {"reports": res.data or []}
+
+
+@router.patch("/reports/{report_id}")
+async def update_report_status(
+    report_id: str,
+    body: AdminReportPatchRequest,
+    admin: AuthenticatedUser = Depends(require_admin),
+) -> dict:
+    sb = get_supabase_client()
+    if sb is None:
+        raise HTTPException(status_code=503, detail="Supabase unavailable.")
+    update_data = {"status": body.status}
+    if body.status in ("resolved", "dismissed"):
+        update_data["resolved_at"] = datetime.now(timezone.utc).isoformat()
+    res = sb.table("outdated_reports").update(update_data).eq("id", report_id).execute()
+    if not res.data:
+        raise HTTPException(status_code=404, detail="Report not found.")
+    return {"report": res.data[0]}

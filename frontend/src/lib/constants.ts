@@ -4,10 +4,11 @@ import type { Citation, ReportIssueType, ServiceCategory } from "./types";
  * Single configurable provincial jurisdiction for Vehicle & Domicile (SRS C2 mitigation).
  * Change this single constant if the team locks Islamabad (ICT) or KP instead of Punjab.
  */
-export const PRIMARY_PROVINCIAL_JURISDICTION = "Punjab (MVP Scope)";
+export const PRIMARY_PROVINCIAL_JURISDICTION = "Khyber Pakhtunkhwa";
 
 export interface ServiceMeta {
   id: ServiceCategory;
+  departmentSlug: "nadra" | "dgip_passport" | "vehicle_traffic" | "domicile";
   name: string;
   shortTitle: string;
   authority: string;
@@ -21,62 +22,66 @@ export interface ServiceMeta {
 export const SERVICE_LIST: ServiceMeta[] = [
   {
     id: "cnic",
+    departmentSlug: "nadra",
     name: "CNIC Services",
     shortTitle: "CNIC (NADRA)",
     authority: "NADRA",
     jurisdiction: "Federal (Pakistan)",
     jurisdictionBadge: "Federal • Nationwide",
     description: "Fresh 18+ registration, expired card renewal, and modification or reprint checklists.",
-    officialPortalUrl: "https://id.nadra.gov.pk/",
+    officialPortalUrl: "https://www.nadra.gov.pk/identityDocument/cnic",
     samplePrompts: [
-      "What documents are needed to renew an expired CNIC?",
-      "How do I apply for a fresh CNIC at age 18?",
-      "Expire CNIC renew karwane ka tareeqa aur documents?",
+      "How do I renew an expired CNIC?",
+      "What if someone is 21 with no B-Form and no Birth Certificate?",
+      "How to change or correct name or DOB on CNIC?",
     ],
   },
   {
     id: "passport",
+    departmentSlug: "dgip_passport",
     name: "Passport Services",
     shortTitle: "Passport (DGIP)",
     authority: "DGIP",
     jurisdiction: "Federal (Pakistan)",
     jurisdictionBadge: "Federal • Nationwide",
-    description: "New Machine Readable Passport (MRP), renewal flow, and Normal vs. Urgent requirements.",
-    officialPortalUrl: "https://onlinemrp.dgip.gov.pk/",
+    description: "New Machine Readable Passport (MRP), online renewal, and official/govt servant rules.",
+    officialPortalUrl: "https://dgip.gov.pk/eServices/online-passport.php",
     samplePrompts: [
-      "What is the step-by-step process for a new passport?",
-      "Documents required for urgent passport renewal",
-      "Passport renew karwane ke liye kya documents chahiye?",
+      "What is the step-by-step process for online passport renewal?",
+      "I am a government servant, how do I apply for an official passport?",
+      "Documents required for minor or lost passport",
     ],
   },
   {
     id: "vehicle",
+    departmentSlug: "vehicle_traffic",
     name: "Vehicle Registration",
     shortTitle: "Vehicle & Token Tax",
-    authority: "Excise & Taxation",
+    authority: "KP Excise & Taxation",
     jurisdiction: PRIMARY_PROVINCIAL_JURISDICTION,
     jurisdictionBadge: PRIMARY_PROVINCIAL_JURISDICTION,
     description: "New vehicle registration documents, annual token tax renewal, and ownership transfer steps.",
-    officialPortalUrl: "https://excise.punjab.gov.pk/",
+    officialPortalUrl: "https://www.kpexcise.gov.pk/new/mvtax/",
     samplePrompts: [
-      "How to pay annual vehicle token tax online?",
-      "Required documents for new car registration",
-      "Steps to transfer vehicle ownership via biometric verification",
+      "How to pay annual vehicle token tax in KP?",
+      "Required documents for new vehicle registration",
+      "Steps and documents for vehicle ownership transfer",
     ],
   },
   {
     id: "domicile",
+    departmentSlug: "domicile",
     name: "Domicile Certificate",
-    shortTitle: "Domicile",
-    authority: "DC Office / e-Khidmat",
+    shortTitle: "Domicile (KP)",
+    authority: "DC Office / KP CFC",
     jurisdiction: PRIMARY_PROVINCIAL_JURISDICTION,
     jurisdictionBadge: PRIMARY_PROVINCIAL_JURISDICTION,
-    description: "New domicile application checklist, office submission workflow, and duplicate/update guidance.",
-    officialPortalUrl: "https://ekhidmat.punjab.gov.pk/",
+    description: "New domicile application checklist, CFC/e-Domicile submission workflow, and fallbacks.",
+    officialPortalUrl: "https://pmru.kp.gov.pk/e-domicile.php",
     samplePrompts: [
-      "What documents are required for a new domicile certificate?",
-      "How to get a duplicate domicile certificate if lost?",
-      "Domicile banwane ke liye kya documents lagte hain?",
+      "What documents are required for a KP domicile certificate?",
+      "How to apply for e-Domicile if parents domicile is unavailable?",
+      "Step-by-step submission and tracking at CFC",
     ],
   },
 ];
@@ -100,10 +105,10 @@ export const SEARCH_PLACEHOLDERS: string[] = [
 ];
 
 export const OFFICIAL_PORTAL_DIRECTORY: Citation[] = [
-  { title: "NADRA Pak-Identity Official Portal", url: "https://id.nadra.gov.pk/" },
-  { title: "DGIP Online Machine Readable Passport", url: "https://onlinemrp.dgip.gov.pk/" },
-  { title: "Excise & Taxation Punjab Portal", url: "https://excise.punjab.gov.pk/" },
-  { title: "Punjab e-Khidmat Citizen Portal", url: "https://ekhidmat.punjab.gov.pk/" },
+  { title: "NADRA CNIC Official Portal", url: "https://www.nadra.gov.pk/identityDocument/cnic" },
+  { title: "DGIP Online Passport Portal", url: "https://dgip.gov.pk/eServices/online-passport.php" },
+  { title: "KP Excise & Taxation MV Tax Portal", url: "https://www.kpexcise.gov.pk/new/mvtax/" },
+  { title: "KP E-Domicile & CFC Portal", url: "https://pmru.kp.gov.pk/e-domicile.php" },
 ];
 
 export const REPORT_ISSUE_OPTIONS: {
