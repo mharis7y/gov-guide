@@ -20,7 +20,7 @@ export function PiiSafetyBanner() {
           <span className="font-semibold underline decoration-accent/50 underline-offset-2">
             CNIC number, Passport number, or OTP
           </span>
-          . No login required — verified official guidance only.
+          . Free to use, sign in to ask — verified official guidance only.
         </span>
       </div>
     </div>
