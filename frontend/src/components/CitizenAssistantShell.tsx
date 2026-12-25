@@ -21,6 +21,7 @@ import type {
 } from "@/lib/types";
 import { AnswerCard } from "./AnswerCard";
 import { AuthModal } from "./AuthModal";
+import { ChatSidebar } from "./ChatSidebar";
 import { ColdStartLoader } from "./ColdStartLoader";
 import { DevStateSimulator } from "./DevStateSimulator";
 import { ApiErrorAlert, SafeFallbackCard } from "./FallbackAndErrorStates";
@@ -52,6 +53,8 @@ export function CitizenAssistantShell() {
   const [reportOpen, setReportOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [sidebarMobileOpen, setSidebarMobileOpen] = useState(false);
+  const [activeHistoryId, setActiveHistoryId] = useState<string | null>(null);
   const [historyItems, setHistoryItems] = useState<SearchHistoryItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [sessionId] = useState<string>(() => {
@@ -110,6 +113,19 @@ export function CitizenAssistantShell() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!sessionId && !accessToken) return;
+    let active = true;
+    fetchSearchHistory(sessionId, accessToken)
+      .then((res) => {
+        if (active) setHistoryItems(res.items);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [sessionId, accessToken]);
+
   const executeQuery = async (
     queryText: string,
     category?: ServiceCategory
@@ -129,7 +145,11 @@ export function CitizenAssistantShell() {
         accessToken
       );
       setAnswer(res);
+      setActiveHistoryId(null);
       setQueryRunId((n) => n + 1);
+      fetchSearchHistory(sessionId, accessToken)
+        .then((hist) => setHistoryItems(hist.items))
+        .catch(() => {});
       window.setTimeout(() => {
         resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       }, 80);
@@ -183,18 +203,41 @@ export function CitizenAssistantShell() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="flex min-h-screen flex-col">
-        <Header
-          activeSourceCount={activeSourceCount}
-          onOpenSources={() => setSourcesOpen(true)}
-          onOpenHistory={handleOpenHistory}
-          onOpenAuth={() => setAuthOpen(true)}
-          onSignOut={handleSignOut}
+      <div className="flex h-screen overflow-hidden bg-background">
+        <ChatSidebar
+          openMobile={sidebarMobileOpen}
+          onCloseMobile={() => setSidebarMobileOpen(false)}
+          historyItems={historyItems}
+          historyLoading={historyLoading}
+          activeHistoryId={activeHistoryId}
+          onNewChat={handleResetHome}
+          onSelectHistory={(item) => {
+            setQuery(item.query_text);
+            setLastSubmittedQuery(item.query_text);
+            setAnswer(item.response_json);
+            setActiveHistoryId(item.id);
+            setApiError(null);
+            setQueryRunId((n) => n + 1);
+          }}
           userEmail={userEmail}
           isAdmin={isAdmin}
-          onResetHome={handleResetHome}
+          onOpenAuth={() => setAuthOpen(true)}
+          onSignOut={handleSignOut}
         />
-        <PiiSafetyBanner />
+
+        <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+          <Header
+            activeSourceCount={activeSourceCount}
+            onOpenSources={() => setSourcesOpen(true)}
+            onOpenHistory={handleOpenHistory}
+            onToggleSidebar={() => setSidebarMobileOpen(true)}
+            onOpenAuth={() => setAuthOpen(true)}
+            onSignOut={handleSignOut}
+            userEmail={userEmail}
+            isAdmin={isAdmin}
+            onResetHome={handleResetHome}
+          />
+          <PiiSafetyBanner />
 
         <main
           id="main-content"
@@ -217,6 +260,61 @@ export function CitizenAssistantShell() {
               <span className="font-semibold text-foreground">Last Verified</span>{" "}
               dates — without searching confusing portals.
             </p>
+
+            {/* Role-Aware Access Bar: Free Guest Querying + Unlocked User/Admin Features */}
+            <div className="mx-auto mt-3 inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-border bg-surface/90 px-3.5 py-2 text-xs shadow-xs">
+              {!userEmail ? (
+                <>
+                  <span className="text-muted-foreground">
+                    Query freely without login •{" "}
+                    <strong className="font-semibold text-foreground">
+                      Sign in
+                    </strong>{" "}
+                    to save Search History &amp; access Admin tools
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setAuthOpen(true)}
+                    className="cursor-pointer rounded-lg bg-accent px-2.5 py-1 font-bold text-accent-foreground transition-colors hover:bg-accent-hover"
+                  >
+                    Sign In / Google
+                  </button>
+                </>
+              ) : isAdmin ? (
+                <>
+                  <span className="text-muted-foreground">
+                    Admin session active (
+                    <strong className="font-semibold text-foreground">
+                      {userEmail}
+                    </strong>
+                    )
+                  </span>
+                  <Link
+                    href="/admin"
+                    className="rounded-lg bg-accent px-2.5 py-1 font-bold text-accent-foreground transition-colors hover:bg-accent-hover"
+                  >
+                    Open Admin Console
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <span className="text-muted-foreground">
+                    Signed in as{" "}
+                    <strong className="font-semibold text-foreground">
+                      {userEmail}
+                    </strong>{" "}
+                    • Saved History unlocked
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleOpenHistory}
+                    className="cursor-pointer rounded-lg bg-accent-soft px-2.5 py-1 font-bold text-accent transition-colors hover:bg-accent hover:text-accent-foreground"
+                  >
+                    View My History
+                  </button>
+                </>
+              )}
+            </div>
           </section>
 
           {/* 4 Service Quick-Select Spotlight Cards */}
@@ -389,6 +487,7 @@ export function CitizenAssistantShell() {
         <AuthModal open={authOpen} onOpenChange={setAuthOpen} />
 
         <DevStateSimulator scenario={scenario} onChangeScenario={setScenario} />
+        </div>
       </div>
     </MotionConfig>
   );

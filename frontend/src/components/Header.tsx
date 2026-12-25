@@ -6,6 +6,7 @@ import {
   BookOpenText,
   ClockCounterClockwise,
   GearSix,
+  List,
   Moon,
   ShieldCheck,
   SignIn,
@@ -18,6 +19,7 @@ interface HeaderProps {
   activeSourceCount: number;
   onOpenSources: () => void;
   onOpenHistory: () => void;
+  onToggleSidebar?: () => void;
   onOpenAuth: () => void;
   onSignOut: () => void;
   userEmail: string | null;
@@ -47,6 +49,7 @@ export function Header({
   activeSourceCount,
   onOpenSources,
   onOpenHistory,
+  onToggleSidebar,
   onOpenAuth,
   onSignOut,
   userEmail,
@@ -74,11 +77,22 @@ export function Header({
   return (
     <header className="no-print sticky top-0 z-40 border-b border-border bg-surface/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-2 px-3 sm:px-6">
-        <button
-          type="button"
-          onClick={onResetHome}
-          className="group flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl px-1.5 text-left transition-colors hover:bg-surface-muted/70"
-        >
+        <div className="flex items-center gap-1.5">
+          {onToggleSidebar && (
+            <button
+              type="button"
+              onClick={onToggleSidebar}
+              aria-label="Open history sidebar"
+              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-foreground hover:bg-surface-muted lg:hidden"
+            >
+              <List size={19} weight="bold" aria-hidden="true" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onResetHome}
+            className="group flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl px-1.5 text-left transition-colors hover:bg-surface-muted/70"
+          >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground shadow-sm transition-transform duration-150 group-active:scale-95">
             <ShieldCheck size={20} weight="fill" aria-hidden="true" />
           </span>
@@ -90,7 +104,8 @@ export function Header({
               Source-Verified Citizen Assistant
             </span>
           </span>
-        </button>
+          </button>
+        </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2.5">
           <span
