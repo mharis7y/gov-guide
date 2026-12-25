@@ -107,6 +107,12 @@ export function AnswerCard({
               <span>Instant Cache</span>
             </span>
           )}
+
+          {response.provider_used && response.provider_used !== "none" && (
+            <span className="inline-flex items-center rounded-full border border-border bg-surface px-2.5 py-1 font-mono text-[11px] font-medium text-muted-foreground">
+              AI: {response.provider_used}
+            </span>
+          )}
         </div>
 
         {/* Utility Actions (Copy / Print) */}
@@ -140,13 +146,23 @@ export function AnswerCard({
         </div>
       </div>
 
-      {/* Plain-Language Summary Callout */}
-      <div className="border-b border-border px-4 py-5 sm:px-6">
-        <p className="mb-1.5 font-mono text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-          Official Procedure Summary
-        </p>
-        <div className="rounded-xl border-l-4 border-accent bg-accent-soft/55 px-4 py-3.5 text-[15px] leading-relaxed font-medium text-foreground sm:text-base">
-          {response.summary}
+      {/* Plain-Language Summary & Eligibility Callout */}
+      <div className="space-y-3 border-b border-border px-4 py-5 sm:px-6">
+        {response.eligibility && (
+          <div className="rounded-xl border border-border bg-surface-muted/60 px-4 py-2.5 text-xs leading-relaxed text-foreground sm:text-sm">
+            <span className="font-mono text-[11px] font-bold tracking-wider text-accent uppercase">
+              Eligibility:{" "}
+            </span>
+            <span>{response.eligibility}</span>
+          </div>
+        )}
+        <div>
+          <p className="mb-1.5 font-mono text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+            Official Procedure Summary
+          </p>
+          <div className="rounded-xl border-l-4 border-accent bg-accent-soft/55 px-4 py-3.5 text-[15px] leading-relaxed font-medium text-foreground sm:text-base">
+            {response.summary}
+          </div>
         </div>
       </div>
 
@@ -231,6 +247,37 @@ export function AnswerCard({
             </p>
           </div>
 
+          {/* Conditional Document Priority Chains (Priority 1 vs OR Fallback) */}
+          {response.conditional_docs && response.conditional_docs.length > 0 && (
+            <div className="space-y-2">
+              <p className="font-mono text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
+                Conditional Document Priorities
+              </p>
+              <div className="space-y-2">
+                {response.conditional_docs.map((cond, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-xl border border-border bg-surface-muted/45 p-3 text-xs"
+                  >
+                    <p className="font-bold text-foreground">{cond.slot}</p>
+                    <p className="mt-1 text-foreground">
+                      <span className="font-mono text-[10px] font-bold text-accent uppercase">
+                        Priority 1:{" "}
+                      </span>
+                      {cond.priority_1}
+                    </p>
+                    <p className="mt-0.5 text-muted-foreground">
+                      <span className="font-mono text-[10px] font-bold text-warning uppercase">
+                        OR Fallback:{" "}
+                      </span>
+                      {cond.fallback}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <ul className="space-y-2">
             {response.required_documents.map((docItem, idx) => {
               const isChecked = Boolean(checkedDocs[idx]);
@@ -296,6 +343,56 @@ export function AnswerCard({
           </ul>
         </section>
       </div>
+
+      {/* Fees, Online Process & Related FAQs */}
+      {(response.fees_note ||
+        (response.online_process && response.online_process.length > 0) ||
+        (response.related_faqs && response.related_faqs.length > 0)) && (
+        <div className="space-y-4 border-t border-border px-4 py-5 sm:px-6">
+          {response.fees_note && (
+            <div className="rounded-xl border border-border bg-surface-muted/40 px-4 py-3 text-xs sm:text-sm">
+              <span className="font-mono text-[11px] font-bold tracking-wider text-accent uppercase">
+                Fees &amp; Processing Time:{" "}
+              </span>
+              <span className="text-foreground">{response.fees_note}</span>
+            </div>
+          )}
+
+          {response.online_process && response.online_process.length > 0 && (
+            <div className="space-y-1.5">
+              <h3 className="font-display text-xs font-bold tracking-wider text-muted-foreground uppercase">
+                Online / Mobile App Process
+              </h3>
+              <ul className="list-disc space-y-1 pl-5 text-xs leading-relaxed text-foreground sm:text-sm">
+                {response.online_process.map((item, idx) => (
+                  <li key={idx}>{item}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {response.related_faqs && response.related_faqs.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="font-display text-xs font-bold tracking-wider text-muted-foreground uppercase">
+                Related FAQs
+              </h3>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {response.related_faqs.map((faq, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-xl border border-border bg-background/60 p-3 text-xs"
+                  >
+                    <p className="font-bold text-foreground">{faq.question}</p>
+                    <p className="mt-1 leading-relaxed text-muted-foreground">
+                      {faq.answer}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Clickable Official Portal Citations + One-Click Outdated Info Report */}
       <div className="border-t border-border bg-surface-muted/40 px-4 py-4 sm:px-6">

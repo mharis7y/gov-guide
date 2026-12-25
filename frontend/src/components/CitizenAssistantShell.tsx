@@ -3,15 +3,23 @@
 import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig } from "motion/react";
 import { CheckCircle, ShieldCheck } from "@phosphor-icons/react";
-import { ApiError, askGovGuide, fetchOfficialSources } from "@/lib/api";
+import {
+  ApiError,
+  askGovGuide,
+  fetchOfficialSources,
+  fetchSearchHistory,
+} from "@/lib/api";
 import { MOCK_OFFICIAL_SOURCES } from "@/lib/mock-data";
+import { supabase } from "@/lib/supabase";
 import type {
   AskResponse,
   OfficialSource,
+  SearchHistoryItem,
   ServiceCategory,
   SimulatedApiScenario,
 } from "@/lib/types";
 import { AnswerCard } from "./AnswerCard";
+import { AuthModal } from "./AuthModal";
 import { ColdStartLoader } from "./ColdStartLoader";
 import { DevStateSimulator } from "./DevStateSimulator";
 import { ApiErrorAlert, SafeFallbackCard } from "./FallbackAndErrorStates";
@@ -19,6 +27,7 @@ import { Header } from "./Header";
 import { OfficialSourcesDrawer } from "./OfficialSourcesDrawer";
 import { PiiSafetyBanner } from "./PiiSafetyBanner";
 import { ReportOutdatedModal } from "./ReportOutdatedModal";
+import { SearchHistoryDrawer } from "./SearchHistoryDrawer";
 import { ServiceCardsGrid } from "./ServiceCardsGrid";
 import { SmartSearchBar } from "./SmartSearchBar";
 
@@ -40,9 +49,49 @@ export function CitizenAssistantShell() {
   const [sources, setSources] = useState<OfficialSource[]>(MOCK_OFFICIAL_SOURCES);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyItems, setHistoryItems] = useState<SearchHistoryItem[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [sessionId] = useState<string>(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      let sid = localStorage.getItem("govguide-session-id");
+      if (!sid) {
+        sid = `anon_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+        localStorage.setItem("govguide-session-id", sid);
+      }
+      return sid;
+    } catch {
+      return `anon_${Date.now().toString(36)}`;
+    }
+  });
+  const [accessToken, setAccessToken] = useState<string | undefined>(undefined);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [scenario, setScenario] = useState<SimulatedApiScenario>("auto");
 
   const resultsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data }) => {
+      const sess = data.session;
+      setAccessToken(sess?.access_token);
+      setUserEmail(sess?.user?.email ?? null);
+      const role = sess?.user?.app_metadata?.role || sess?.user?.user_metadata?.role;
+      setIsAdmin(role === "admin");
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, sess) => {
+      setAccessToken(sess?.access_token);
+      setUserEmail(sess?.user?.email ?? null);
+      const role = sess?.user?.app_metadata?.role || sess?.user?.user_metadata?.role;
+      setIsAdmin(role === "admin");
+    });
+    return () => {
+      sub.subscription.unsubscribe();
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -73,8 +122,10 @@ export function CitizenAssistantShell() {
         {
           query: queryText,
           service_category: category,
+          session_id: sessionId || undefined,
         },
-        scenario
+        scenario,
+        accessToken
       );
       setAnswer(res);
       setQueryRunId((n) => n + 1);
@@ -110,6 +161,23 @@ export function CitizenAssistantShell() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const handleOpenHistory = async () => {
+    setHistoryOpen(true);
+    setHistoryLoading(true);
+    try {
+      const res = await fetchSearchHistory(sessionId, accessToken);
+      setHistoryItems(res.items);
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
+  };
+
   const activeSourceCount = sources.filter((s) => s.status === "active").length;
 
   return (
@@ -118,6 +186,11 @@ export function CitizenAssistantShell() {
         <Header
           activeSourceCount={activeSourceCount}
           onOpenSources={() => setSourcesOpen(true)}
+          onOpenHistory={handleOpenHistory}
+          onOpenAuth={() => setAuthOpen(true)}
+          onSignOut={handleSignOut}
+          userEmail={userEmail}
+          isAdmin={isAdmin}
           onResetHome={handleResetHome}
         />
         <PiiSafetyBanner />
@@ -281,6 +354,22 @@ export function CitizenAssistantShell() {
           onOpenChange={setSourcesOpen}
           sources={sources}
         />
+
+        <SearchHistoryDrawer
+          open={historyOpen}
+          onOpenChange={setHistoryOpen}
+          items={historyItems}
+          loading={historyLoading}
+          onSelectHistory={(item) => {
+            setQuery(item.query_text);
+            setLastSubmittedQuery(item.query_text);
+            setAnswer(item.response_json);
+            setApiError(null);
+            setQueryRunId((n) => n + 1);
+          }}
+        />
+
+        <AuthModal open={authOpen} onOpenChange={setAuthOpen} />
 
         <DevStateSimulator scenario={scenario} onChangeScenario={setScenario} />
       </div>
