@@ -103,11 +103,25 @@ body {
 }
 
 @media print {
+  @page {
+    margin: 14mm;
+  }
+  html,
   body {
+    height: auto !important;
+    overflow: visible !important;
     background: #ffffff !important;
-    color: #000000 !important;
+    background-image: none !important;
+    color: #0f172a !important;
   }
   .no-print {
     display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }

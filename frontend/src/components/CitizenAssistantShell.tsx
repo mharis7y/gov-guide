@@ -245,14 +245,16 @@ export function CitizenAssistantShell() {
             isAdmin={isAdmin}
             onResetHome={handleResetHome}
           />
-          <PiiSafetyBanner />
+          <div className="no-print">
+            <PiiSafetyBanner />
+          </div>
 
         <main
           id="main-content"
-          className="mx-auto w-full max-w-5xl flex-1 space-y-8 px-3 pt-7 pb-24 sm:px-6 sm:pt-10"
+          className="mx-auto w-full max-w-5xl flex-1 space-y-8 px-3 pt-7 pb-24 sm:px-6 sm:pt-10 print:max-w-none print:space-y-0 print:p-0"
         >
           {/* Compact Trust-First Hero */}
-          <section className="mx-auto max-w-3xl space-y-3 text-center">
+          <section className="no-print mx-auto max-w-3xl space-y-3 text-center">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-accent/25 bg-accent-soft px-3 py-1 text-xs font-bold text-accent">
               <ShieldCheck size={14} weight="fill" aria-hidden="true" />
               <span>Zero-Cost • Source-Verified • Anti-Hallucination</span>
@@ -309,22 +311,24 @@ export function CitizenAssistantShell() {
           </section>
 
           {/* 4 Department Cards (Click any department to view its services below) */}
-          <ServiceCardsGrid
-            selectedService={selectedService}
-            onSelectService={setSelectedService}
-            isLoggedIn={Boolean(userEmail)}
-            onSelectSubService={(subQuery, cat) => {
-              setSelectedService(cat);
-              setQuery(subQuery);
-              executeQuery(subQuery, cat);
-            }}
-            onOpenAuth={() => setAuthOpen(true)}
-          />
+          <div className="no-print">
+            <ServiceCardsGrid
+              selectedService={selectedService}
+              onSelectService={setSelectedService}
+              isLoggedIn={Boolean(userEmail)}
+              onSelectSubService={(subQuery, cat) => {
+                setSelectedService(cat);
+                setQuery(subQuery);
+                executeQuery(subQuery, cat);
+              }}
+              onOpenAuth={() => setAuthOpen(true)}
+            />
+          </div>
 
           {/* AI Query Bar & Results (Unlocked After User Login) */}
           {userEmail && (
             <>
-              <section aria-label="Ask GovGuide search">
+              <section aria-label="Ask GovGuide search" className="no-print">
                 <SmartSearchBar
                   query={query}
                   onQueryChange={setQuery}
