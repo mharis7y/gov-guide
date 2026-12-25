@@ -78,6 +78,26 @@ def _extract_conditional_docs(section_text: str) -> List[Dict[str, str]]:
     return conditionals
 
 
+_SOURCE_LINE_RE = re.compile(r"^\s*(?:\*\*)?Sources?:(?:\*\*)?\s*(.+)$", re.IGNORECASE | re.MULTILINE)
+_URL_RE = re.compile(r"https://[^\s<>\"')\]]+")
+
+
+def _section_source_url(section_text: str, default_url: str) -> str:
+    """Official source of ONE section: the first https link on its "Source:" / "Sources:" line.
+
+    A guide can mix pages (for example fees from one page, steps from another, a federal tax
+    from the FBR). Giving every chunk the guide's single URL made a citation point at a page
+    that does not show the fact. Falls back to the guide's URL when the section has no link.
+    """
+    for line in _SOURCE_LINE_RE.finditer(section_text):
+        found = _URL_RE.search(line.group(1))
+        if found:
+            url = found.group(0).rstrip(".,;:")
+            if len(url) <= 500:
+                return url
+    return default_url
+
+
 def _split_by_headings(text: str) -> List[tuple[str, str]]:
     """Split Markdown or plain text by ## / # headings."""
     sections: List[tuple[str, str]] = []
@@ -136,6 +156,7 @@ def chunk_document(
             continue
 
         conditional_docs = _extract_conditional_docs(section_body)
+        section_url = _section_source_url(section_body, source_url)
 
         if len(words) <= max_words:
             chunk_uuid = str(
@@ -150,7 +171,7 @@ def chunk_document(
                     jurisdiction=jurisdiction,
                     section_title=section_title,
                     source_title=source_title,
-                    source_url=source_url,
+                    source_url=section_url,
                     content_hash=content_hash,
                     version=version,
                     status=status,
@@ -180,7 +201,7 @@ def chunk_document(
                     jurisdiction=jurisdiction,
                     section_title=section_title,
                     source_title=source_title,
-                    source_url=source_url,
+                    source_url=section_url,
                     content_hash=content_hash,
                     version=version,
                     status=status,
