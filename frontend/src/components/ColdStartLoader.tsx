@@ -1,22 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { motion } from "motion/react";
-import { CloudArrowUp, MagnifyingGlass } from "@phosphor-icons/react";
+import { CircleNotch } from "@phosphor-icons/react";
 
 export function ColdStartLoader() {
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
-
-  useEffect(() => {
-    const start = Date.now();
-    const id = window.setInterval(() => {
-      setElapsedSeconds(Math.floor((Date.now() - start) / 1000));
-    }, 500);
-    return () => window.clearInterval(id);
-  }, []);
-
-  const isColdStart = elapsedSeconds >= 3;
-
   return (
     <motion.section
       role="status"
@@ -27,32 +15,18 @@ export function ColdStartLoader() {
       transition={{ duration: 0.22 }}
       className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6"
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
-            {isColdStart ? (
-              <CloudArrowUp size={22} weight="duotone" aria-hidden="true" />
-            ) : (
-              <MagnifyingGlass size={20} weight="bold" aria-hidden="true" />
-            )}
-          </span>
-          <div className="space-y-1">
-            <h2 className="font-display text-sm font-bold text-foreground sm:text-base">
-              {isColdStart
-                ? "Waking up verification server..."
-                : "Searching verified official guides..."}
-            </h2>
-            <p className="text-xs leading-relaxed text-muted-foreground sm:text-[13px]">
-              {isColdStart
-                ? "GovGuide runs on zero-cost free-tier hosting (Render sleeps after 15 min idle). First wake-up takes ~25–40 seconds; repeat queries load in under 500ms."
-                : "Checking active official portals, required document checklists, and source verification dates."}
-            </p>
-          </div>
-        </div>
-
-        <span className="self-start rounded-full border border-border bg-surface-muted px-3 py-1 font-mono text-xs font-semibold text-muted-foreground sm:self-center">
-          {elapsedSeconds}s
+      <div className="flex items-start gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
+          <CircleNotch size={22} weight="bold" className="animate-spin" aria-hidden="true" />
         </span>
+        <div className="space-y-1">
+          <h2 className="font-display text-sm font-bold text-foreground sm:text-base">
+            Searching verified official guides...
+          </h2>
+          <p className="text-xs leading-relaxed text-muted-foreground sm:text-[13px]">
+            Checking active official portals, required document checklists, and source verification dates.
+          </p>
+        </div>
       </div>
 
       {/* Calm indeterminate progress rail */}
