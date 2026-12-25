@@ -1,0 +1,145 @@
+{
+  "_note": "Our own test questions, written from the verified guides. must_contain is a word or number that the correct chunk contains. This is a small home-made test, not an official benchmark.",
+  "questions": [
+    {
+      "q": "What documents do I need for my first passport at age 18?",
+      "doc_id": "dgip-passport-v1",
+      "must_contain": "NOC"
+    },
+    {
+      "q": "How much is an urgent e-passport with 36 pages for 5 years?",
+      "doc_id": "dgip-passport-v1",
+      "must_contain": "15,000"
+    },
+    {
+      "q": "How many days does a normal passport take?",
+      "doc_id": "dgip-passport-v1",
+      "must_contain": "14 working days"
+    },
+    {
+      "q": "My passport is lost, what happens to the fee?",
+      "doc_id": "dgip-passport-v1",
+      "must_contain": "double fee"
+    },
+    {
+      "q": "Can I renew my passport online from abroad?",
+      "doc_id": "dgip-passport-v1",
+      "must_contain": "Overseas"
+    },
+    {
+      "q": "What do I need for a child's passport if the parents are divorced?",
+      "doc_id": "dgip-passport-v1",
+      "must_contain": "custody"
+    },
+    {
+      "q": "How do I change my name on my passport?",
+      "doc_id": "dgip-passport-v1",
+      "must_contain": "revised original CNIC"
+    },
+    {
+      "q": "What are the steps at the passport office?",
+      "doc_id": "dgip-passport-v1",
+      "must_contain": "Interview"
+    },
+    {
+      "q": "How much does it cost to renew my CNIC?",
+      "doc_id": "nadra-cnic-v1",
+      "must_contain": "CNIC Renewal"
+    },
+    {
+      "q": "How long do I have to renew an expired CNIC?",
+      "doc_id": "nadra-cnic-v1",
+      "must_contain": "one month"
+    },
+    {
+      "q": "What do I need to change my date of birth on CNIC?",
+      "doc_id": "nadra-cnic-v1",
+      "must_contain": "birth certificate"
+    },
+    {
+      "q": "How do I add married status to my CNIC?",
+      "doc_id": "nadra-cnic-v1",
+      "must_contain": "marriage certificate"
+    },
+    {
+      "q": "What is the urgent fee for a new smart CNIC?",
+      "doc_id": "nadra-cnic-v1",
+      "must_contain": "1,500"
+    },
+    {
+      "q": "My CNIC was stolen, how do I get a duplicate?",
+      "doc_id": "nadra-cnic-v1",
+      "must_contain": "duplicate"
+    },
+    {
+      "q": "How many years is a CNIC valid?",
+      "doc_id": "nadra-cnic-v1",
+      "must_contain": "10 years"
+    },
+    {
+      "q": "How much is the registration fee for a car up to 1300 cc?",
+      "doc_id": "kp-excise-vehicle-v1",
+      "must_contain": "1300 cc"
+    },
+    {
+      "q": "What is the advance tax rate for a non-filer with a 1600 cc car?",
+      "doc_id": "kp-excise-vehicle-v1",
+      "must_contain": "6.00%"
+    },
+    {
+      "q": "What is the penalty if I register my car late?",
+      "doc_id": "kp-excise-vehicle-v1",
+      "must_contain": "within 60 days"
+    },
+    {
+      "q": "How much do number plates cost for a motorcycle?",
+      "doc_id": "kp-excise-vehicle-v1",
+      "must_contain": "461"
+    },
+    {
+      "q": "Where can I check vehicle details online in KP?",
+      "doc_id": "kp-excise-vehicle-v1",
+      "must_contain": "Vehicle Verification"
+    },
+    {
+      "q": "What is the registration fee for a tractor?",
+      "doc_id": "kp-excise-vehicle-v1",
+      "must_contain": "Rs 1,000"
+    },
+    {
+      "q": "What do I need to transfer vehicle ownership?",
+      "doc_id": "kp-excise-vehicle-v1",
+      "must_contain": "transfer deed"
+    },
+    {
+      "q": "What documents do I need for a domicile certificate in KP?",
+      "doc_id": "kp-domicile-v1",
+      "must_contain": "Form-B"
+    },
+    {
+      "q": "How long does a domicile certificate take?",
+      "doc_id": "kp-domicile-v1",
+      "must_contain": "10 working days"
+    },
+    {
+      "q": "How much is the domicile fee?",
+      "doc_id": "kp-domicile-v1",
+      "must_contain": "No Service Charges"
+    },
+    {
+      "q": "I lost my domicile certificate",
+      "doc_id": "kp-domicile-v1",
+      "must_contain": "FIR"
+    },
+    {
+      "q": "Who issues the domicile certificate?",
+      "doc_id": "kp-domicile-v1",
+      "must_contain": "Deputy Commissioner"
+    },
+    {
+      "q": "How do I cancel my domicile or get an NOC?",
+      "doc_id": "kp-domicile-v1",
+      "must_contain": "affidavit"
+    }
+  ]
+}

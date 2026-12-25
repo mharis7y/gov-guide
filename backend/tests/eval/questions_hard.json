@@ -1,0 +1,105 @@
+{
+  "_note": "Harder second set. in_scope: real questions written in Roman Urdu, very short or misspelled (still answerable from our guides). off_topic: questions our guides cannot answer. Reported separately from the easy set.",
+  "in_scope": [
+    {
+      "q": "passport ki urgent fees kitni hai",
+      "doc_id": "dgip-passport-v1",
+      "must_contain": "15,000"
+    },
+    {
+      "q": "passport kho gaya hai ab kya karun",
+      "doc_id": "dgip-passport-v1",
+      "must_contain": "double fee"
+    },
+    {
+      "q": "pasport urgent fee",
+      "doc_id": "dgip-passport-v1",
+      "must_contain": "15,000"
+    },
+    {
+      "q": "bachay ka passport banwana hai kya chahiye",
+      "doc_id": "dgip-passport-v1",
+      "must_contain": "Juvenile Card"
+    },
+    {
+      "q": "passport kitne din mein milta hai",
+      "doc_id": "dgip-passport-v1",
+      "must_contain": "14 working days"
+    },
+    {
+      "q": "cnic renew karne ki fees kya hai",
+      "doc_id": "nadra-cnic-v1",
+      "must_contain": "CNIC Renewal"
+    },
+    {
+      "q": "cnic fee",
+      "doc_id": "nadra-cnic-v1",
+      "must_contain": "Executive Rs 2,150"
+    },
+    {
+      "q": "smart card cnic kitna time lagta hai",
+      "doc_id": "nadra-cnic-v1",
+      "must_contain": "31 days"
+    },
+    {
+      "q": "cnic mein date of birth theek karwani hai",
+      "doc_id": "nadra-cnic-v1",
+      "must_contain": "birth certificate"
+    },
+    {
+      "q": "shadi ke baad cnic mein married likhwana",
+      "doc_id": "nadra-cnic-v1",
+      "must_contain": "marriage certificate"
+    },
+    {
+      "q": "domicile banwane ke liye kya kagaz chahiye",
+      "doc_id": "kp-domicile-v1",
+      "must_contain": "Form-B"
+    },
+    {
+      "q": "domicle certificat",
+      "doc_id": "kp-domicile-v1",
+      "must_contain": "Form-B"
+    },
+    {
+      "q": "domicile ki fees kitni hai",
+      "doc_id": "kp-domicile-v1",
+      "must_contain": "No Service Charges"
+    },
+    {
+      "q": "gari ki registration fee kitni hai",
+      "doc_id": "kp-excise-vehicle-v1",
+      "must_contain": "% of the value"
+    },
+    {
+      "q": "car registration kpk",
+      "doc_id": "kp-excise-vehicle-v1",
+      "must_contain": "1300 cc"
+    },
+    {
+      "q": "late registration ka penalty kitna hai",
+      "doc_id": "kp-excise-vehicle-v1",
+      "must_contain": "within 60 days"
+    },
+    {
+      "q": "motorcycle number plate price",
+      "doc_id": "kp-excise-vehicle-v1",
+      "must_contain": "461"
+    }
+  ],
+  "off_topic": [
+    "how do I file my income tax return in Pakistan",
+    "what is the e-visa fee for tourists coming to Pakistan",
+    "how to get a driving licence in Lahore",
+    "Sindh domicile certificate requirements",
+    "what is the weather in Karachi today",
+    "recipe for chicken biryani",
+    "how to get a birth certificate from union council",
+    "FBR tax filer status check",
+    "meri job ke liye interview tips do",
+    "what is the price of bitcoin",
+    "how do I apply for a visa to the UK",
+    "how to register a car in Punjab",
+    "Punjab domicile certificate fee"
+  ]
+}
