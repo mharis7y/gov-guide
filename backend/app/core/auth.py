@@ -57,11 +57,7 @@ def get_optional_user(
                 role=str(_extract_role(payload)).lower(),
             )
         except jwt.PyJWTError as exc:
-            logger.warning("JWT validation failed: %s", exc)
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Invalid or expired authentication token.",
-            )
+            logger.debug("HS256 JWT decode failed, trying Supabase Auth API: %s", exc)
 
     # Fallback: verify token via Supabase Auth API when JWT secret is not set locally
     sb = get_supabase_client()
