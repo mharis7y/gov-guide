@@ -60,7 +60,7 @@ export function SearchHistoryDrawer({
             </Dialog.Close>
           </div>
 
-          <div className="border-b border-border bg-surface-muted/50 px-5 py-2.5 text-xs">
+          <div className="border-b border-border bg-surface-muted/50 px-5 py-3 text-xs">
             {userEmail ? (
               <p className="text-muted-foreground">
                 Synced to account:{" "}
@@ -69,7 +69,7 @@ export function SearchHistoryDrawer({
             ) : (
               <div className="flex items-center justify-between gap-2">
                 <span className="text-muted-foreground">
-                  Guest browser session
+                  Guest session — sign in to sync history across devices
                 </span>
                 {onOpenAuth && (
                   <button
@@ -78,9 +78,9 @@ export function SearchHistoryDrawer({
                       onOpenChange(false);
                       onOpenAuth();
                     }}
-                    className="cursor-pointer font-bold text-accent hover:underline"
+                    className="shrink-0 cursor-pointer rounded-lg bg-accent px-2.5 py-1 font-bold text-accent-foreground hover:bg-accent-hover"
                   >
-                    Sign in to sync
+                    Sign In
                   </button>
                 )}
               </div>
