@@ -185,17 +185,6 @@ export function CitizenAssistantShell() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleOpenHistory = async () => {
-    setHistoryOpen(true);
-    setHistoryLoading(true);
-    try {
-      const res = await fetchSearchHistory(sessionId, accessToken);
-      setHistoryItems(res.items);
-    } finally {
-      setHistoryLoading(false);
-    }
-  };
-
   const handleSignOut = async () => {
     if (supabase) {
       await supabase.auth.signOut();
@@ -280,27 +269,27 @@ export function CitizenAssistantShell() {
               dates — without searching confusing portals.
             </p>
 
-            {/* Role-Aware Access Bar: Free Guest Querying + Unlocked User/Admin Features */}
-            <div className="mx-auto mt-3 inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-border bg-surface/90 px-3.5 py-2 text-xs shadow-xs">
+            {/* Role-Aware CTA: Landing Sign-In for Guests vs Quick Status for Logged-In */}
+            <div className="pt-2">
               {!userEmail ? (
-                <>
-                  <span className="text-muted-foreground">
-                    Query freely without login •{" "}
-                    <strong className="font-semibold text-foreground">
-                      Sign in
-                    </strong>{" "}
-                    to save Search History &amp; access Admin tools
-                  </span>
+                <div className="flex flex-wrap items-center justify-center gap-3">
                   <button
                     type="button"
                     onClick={() => setAuthOpen(true)}
-                    className="cursor-pointer rounded-lg bg-accent px-2.5 py-1 font-bold text-accent-foreground transition-colors hover:bg-accent-hover"
+                    className="min-h-11 cursor-pointer rounded-xl bg-accent px-6 text-sm font-bold text-accent-foreground shadow-sm transition-colors hover:bg-accent-hover"
                   >
-                    Sign In / Google
+                    Sign In / Create Account to Ask AI
                   </button>
-                </>
+                  <button
+                    type="button"
+                    onClick={() => setSourcesOpen(true)}
+                    className="min-h-11 cursor-pointer rounded-xl border border-border-strong bg-surface px-5 text-sm font-semibold text-foreground transition-colors hover:bg-surface-muted"
+                  >
+                    Browse {activeSourceCount} Official Portals
+                  </button>
+                </div>
               ) : isAdmin ? (
-                <>
+                <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-border bg-surface/90 px-3.5 py-2 text-xs shadow-xs">
                   <span className="text-muted-foreground">
                     Admin session active (
                     <strong className="font-semibold text-foreground">
@@ -314,90 +303,77 @@ export function CitizenAssistantShell() {
                   >
                     Open Admin Console
                   </Link>
-                </>
-              ) : (
-                <>
-                  <span className="text-muted-foreground">
-                    Signed in as{" "}
-                    <strong className="font-semibold text-foreground">
-                      {userEmail}
-                    </strong>{" "}
-                    • Saved History unlocked
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleOpenHistory}
-                    className="cursor-pointer rounded-lg bg-accent-soft px-2.5 py-1 font-bold text-accent transition-colors hover:bg-accent hover:text-accent-foreground"
-                  >
-                    View My History
-                  </button>
-                </>
-              )}
+                </div>
+              ) : null}
             </div>
           </section>
 
-          {/* 4 Service Quick-Select Spotlight Cards */}
+          {/* 4 Service Cards (Showcase for Guests, Interactive Filter for Logged-In Users) */}
           <ServiceCardsGrid
             selectedService={selectedService}
             onSelectService={setSelectedService}
+            showcaseOnly={!userEmail}
           />
 
-          {/* Command Search Input + Live PII Guardrail + Sample Chips */}
-          <section aria-label="Ask GovGuide search">
-            <SmartSearchBar
-              query={query}
-              onQueryChange={setQuery}
-              selectedService={selectedService}
-              onSelectService={setSelectedService}
-              onSubmit={executeQuery}
-              isLoading={isLoading}
-            />
-          </section>
-
-          {/* Dynamic Results Area (Loader / Grounded Answer / Safe Fallback / Error) */}
-          <div ref={resultsRef} className="scroll-mt-24">
-            <AnimatePresence mode="wait">
-              {isLoading && <ColdStartLoader key="loader" />}
-
-              {!isLoading && apiError && (
-                <ApiErrorAlert
-                  key={`error-${queryRunId}-${apiError.status}`}
-                  status={apiError.status}
-                  message={apiError.message}
-                  retryAfterSeconds={apiError.retryAfterSeconds}
-                  onRetry={() => {
-                    if (lastSubmittedQuery) {
-                      executeQuery(
-                        lastSubmittedQuery,
-                        selectedService ?? undefined
-                      );
-                    }
-                  }}
+          {/* AI Query Bar & Results (Unlocked After User Login) */}
+          {userEmail && (
+            <>
+              <section aria-label="Ask GovGuide search">
+                <SmartSearchBar
+                  query={query}
+                  onQueryChange={setQuery}
+                  selectedService={selectedService}
+                  onSelectService={setSelectedService}
+                  onSubmit={executeQuery}
+                  isLoading={isLoading}
                 />
-              )}
+              </section>
 
-              {!isLoading && !apiError && answer && answer.found && (
-                <AnswerCard
-                  key={`answer-${queryRunId}`}
-                  response={answer}
-                  queryText={lastSubmittedQuery}
-                  onOpenReport={() => setReportOpen(true)}
-                />
-              )}
+              <div ref={resultsRef} className="scroll-mt-24">
+                <AnimatePresence mode="wait">
+                  {isLoading && <ColdStartLoader key="loader" />}
 
-              {!isLoading && !apiError && answer && !answer.found && (
-                <SafeFallbackCard
-                  key={`fallback-${queryRunId}`}
-                  response={answer}
-                  onTrySuggested={(prompt, cat) => {
-                    setSelectedService(cat);
-                    setQuery(prompt);
-                    executeQuery(prompt, cat);
-                  }}
-                />
-              )}
-            </AnimatePresence>
-          </div>
+                  {!isLoading && apiError && (
+                    <ApiErrorAlert
+                      key={`error-${queryRunId}-${apiError.status}`}
+                      status={apiError.status}
+                      message={apiError.message}
+                      retryAfterSeconds={apiError.retryAfterSeconds}
+                      onRetry={() => {
+                        if (lastSubmittedQuery) {
+                          executeQuery(
+                            lastSubmittedQuery,
+                            selectedService ?? undefined
+                          );
+                        }
+                      }}
+                    />
+                  )}
+
+                  {!isLoading && !apiError && answer && answer.found && (
+                    <AnswerCard
+                      key={`answer-${queryRunId}`}
+                      response={answer}
+                      queryText={lastSubmittedQuery}
+                      onOpenReport={() => setReportOpen(true)}
+                    />
+                  )}
+
+                  {!isLoading && !apiError && answer && !answer.found && (
+                    <SafeFallbackCard
+                      key={`fallback-${queryRunId}`}
+                      response={answer}
+                      onTrySuggested={(prompt, cat) => {
+                        setSelectedService(cat);
+                        setQuery(prompt);
+                        executeQuery(prompt, cat);
+                      }}
+                    />
+                  )}
+                </AnimatePresence>
+              </div>
+            </>
+          )}
 
           {/* Compact Trust Pillars Footer Note (shown before first search to avoid empty space) */}
           {!answer && !isLoading && !apiError && (
