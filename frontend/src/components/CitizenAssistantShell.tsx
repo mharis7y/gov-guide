@@ -33,6 +33,12 @@ import { SearchHistoryDrawer } from "./SearchHistoryDrawer";
 import { ServiceCardsGrid } from "./ServiceCardsGrid";
 import { SmartSearchBar } from "./SmartSearchBar";
 
+interface ChatTurn {
+  id: string;
+  query: string;
+  response: AskResponse;
+}
+
 export function CitizenAssistantShell() {
   const [selectedService, setSelectedService] = useState<ServiceCategory | null>(
     null
@@ -40,7 +46,11 @@ export function CitizenAssistantShell() {
   const [query, setQuery] = useState("");
   const [lastSubmittedQuery, setLastSubmittedQuery] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [answer, setAnswer] = useState<AskResponse | null>(null);
+  const [chatTurns, setChatTurns] = useState<ChatTurn[]>([]);
+  const [reportTarget, setReportTarget] = useState<{
+    query: string;
+    response: AskResponse;
+  } | null>(null);
   const [queryRunId, setQueryRunId] = useState(0);
   const [apiError, setApiError] = useState<{
     status: number;
@@ -57,7 +67,7 @@ export function CitizenAssistantShell() {
   const [sidebarMobileOpen, setSidebarMobileOpen] = useState(false);
   const [activeHistoryId, setActiveHistoryId] = useState<string | null>(null);
   const [historyItems, setHistoryItems] = useState<SearchHistoryItem[]>([]);
-  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyLoading] = useState(false);
   const [sessionId] = useState<string>(() => {
     if (typeof window === "undefined") return "";
     try {
@@ -145,7 +155,11 @@ export function CitizenAssistantShell() {
         scenario,
         accessToken
       );
-      setAnswer(res);
+      setChatTurns((prev) => [
+        ...prev,
+        { id: `turn_${Date.now()}_${prev.length}`, query: queryText, response: res },
+      ]);
+      setQuery("");
       setActiveHistoryId(null);
       setQueryRunId((n) => n + 1);
       if (accessToken) {
@@ -154,10 +168,9 @@ export function CitizenAssistantShell() {
           .catch(() => {});
       }
       window.setTimeout(() => {
-        resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
       }, 80);
     } catch (err) {
-      setAnswer(null);
       setQueryRunId((n) => n + 1);
       if (err instanceof ApiError) {
         setApiError({
@@ -180,7 +193,7 @@ export function CitizenAssistantShell() {
   const handleResetHome = () => {
     setSelectedService(null);
     setQuery("");
-    setAnswer(null);
+    setChatTurns([]);
     setApiError(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -214,9 +227,11 @@ export function CitizenAssistantShell() {
             activeHistoryId={activeHistoryId}
             onNewChat={handleResetHome}
             onSelectHistory={(item) => {
-              setQuery(item.query_text);
+              setQuery("");
               setLastSubmittedQuery(item.query_text);
-              setAnswer(item.response_json);
+              setChatTurns([
+                { id: item.id, query: item.query_text, response: item.response_json },
+              ]);
               setActiveHistoryId(item.id);
               setApiError(null);
               setQueryRunId((n) => n + 1);
@@ -325,21 +340,54 @@ export function CitizenAssistantShell() {
             />
           </div>
 
-          {/* AI Query Bar & Results (Unlocked After User Login) */}
+          {/* AI Query Bar & Multi-Turn Chat Thread (Unlocked After User Login) */}
           {userEmail && (
             <>
-              <section aria-label="Ask GovGuide search" className="no-print">
-                <SmartSearchBar
-                  query={query}
-                  onQueryChange={setQuery}
-                  selectedService={selectedService}
-                  onSelectService={setSelectedService}
-                  onSubmit={executeQuery}
-                  isLoading={isLoading}
-                />
-              </section>
+              {chatTurns.length === 0 && (
+                <section aria-label="Ask GovGuide search" className="no-print">
+                  <SmartSearchBar
+                    query={query}
+                    onQueryChange={setQuery}
+                    selectedService={selectedService}
+                    onSelectService={setSelectedService}
+                    onSubmit={executeQuery}
+                    isLoading={isLoading}
+                  />
+                </section>
+              )}
 
-              <div ref={resultsRef} className="scroll-mt-24">
+              <div ref={resultsRef} className="scroll-mt-24 space-y-6">
+                {chatTurns.map((turn) => (
+                  <div key={turn.id} className="space-y-4">
+                    {/* Citizen Question Bubble */}
+                    <div className="no-print flex justify-end">
+                      <div className="max-w-2xl rounded-2xl rounded-tr-sm bg-accent px-4 py-2.5 text-sm font-semibold text-accent-foreground shadow-xs">
+                        {turn.query}
+                      </div>
+                    </div>
+
+                    {turn.response.found ? (
+                      <AnswerCard
+                        response={turn.response}
+                        queryText={turn.query}
+                        onOpenReport={() => {
+                          setReportTarget({ query: turn.query, response: turn.response });
+                          setReportOpen(true);
+                        }}
+                      />
+                    ) : (
+                      <SafeFallbackCard
+                        response={turn.response}
+                        onTrySuggested={(prompt, cat) => {
+                          setSelectedService(cat);
+                          setQuery(prompt);
+                          executeQuery(prompt, cat);
+                        }}
+                      />
+                    )}
+                  </div>
+                ))}
+
                 <AnimatePresence mode="wait">
                   {isLoading && <ColdStartLoader key="loader" />}
 
@@ -359,34 +407,30 @@ export function CitizenAssistantShell() {
                       }}
                     />
                   )}
-
-                  {!isLoading && !apiError && answer && answer.found && (
-                    <AnswerCard
-                      key={`answer-${queryRunId}`}
-                      response={answer}
-                      queryText={lastSubmittedQuery}
-                      onOpenReport={() => setReportOpen(true)}
-                    />
-                  )}
-
-                  {!isLoading && !apiError && answer && !answer.found && (
-                    <SafeFallbackCard
-                      key={`fallback-${queryRunId}`}
-                      response={answer}
-                      onTrySuggested={(prompt, cat) => {
-                        setSelectedService(cat);
-                        setQuery(prompt);
-                        executeQuery(prompt, cat);
-                      }}
-                    />
-                  )}
                 </AnimatePresence>
               </div>
+
+              {/* Follow-up Search Bar pinned below conversation like ChatGPT */}
+              {chatTurns.length > 0 && (
+                <section
+                  aria-label="Ask a follow-up question"
+                  className="no-print sticky bottom-3 z-20 rounded-2xl bg-background/90 pt-2 backdrop-blur-md"
+                >
+                  <SmartSearchBar
+                    query={query}
+                    onQueryChange={setQuery}
+                    selectedService={selectedService}
+                    onSelectService={setSelectedService}
+                    onSubmit={executeQuery}
+                    isLoading={isLoading}
+                  />
+                </section>
+              )}
             </>
           )}
 
           {/* Compact Trust Pillars Footer Note (shown before first search to avoid empty space) */}
-          {!answer && !isLoading && !apiError && (
+          {chatTurns.length === 0 && !isLoading && !apiError && (
             <section
               aria-label="GovGuide safety guarantees"
               className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-3"
@@ -463,8 +507,8 @@ export function CitizenAssistantShell() {
         <ReportOutdatedModal
           open={reportOpen}
           onOpenChange={setReportOpen}
-          response={answer}
-          queryText={lastSubmittedQuery}
+          response={reportTarget?.response ?? null}
+          queryText={reportTarget?.query ?? lastSubmittedQuery}
         />
 
         <OfficialSourcesDrawer
@@ -481,9 +525,11 @@ export function CitizenAssistantShell() {
           userEmail={userEmail}
           onOpenAuth={() => setAuthOpen(true)}
           onSelectHistory={(item) => {
-            setQuery(item.query_text);
+            setQuery("");
             setLastSubmittedQuery(item.query_text);
-            setAnswer(item.response_json);
+            setChatTurns([
+              { id: item.id, query: item.query_text, response: item.response_json },
+            ]);
             setApiError(null);
             setQueryRunId((n) => n + 1);
           }}
