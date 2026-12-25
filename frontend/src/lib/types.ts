@@ -89,6 +89,20 @@ export interface SearchHistoryItem {
   created_at: string;
 }
 
+export interface ChatTurn {
+  id: string;
+  query: string;
+  response: AskResponse;
+}
+
+export interface ChatThread {
+  id: string;
+  title: string;
+  department_slug?: string | null;
+  updated_at: string;
+  turns: ChatTurn[];
+}
+
 export interface HistoryResponse {
   items: SearchHistoryItem[];
   total: number;

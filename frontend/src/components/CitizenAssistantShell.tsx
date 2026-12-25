@@ -14,6 +14,8 @@ import { MOCK_OFFICIAL_SOURCES } from "@/lib/mock-data";
 import { supabase } from "@/lib/supabase";
 import type {
   AskResponse,
+  ChatThread,
+  ChatTurn,
   OfficialSource,
   SearchHistoryItem,
   ServiceCategory,
@@ -32,12 +34,6 @@ import { ReportOutdatedModal } from "./ReportOutdatedModal";
 import { SearchHistoryDrawer } from "./SearchHistoryDrawer";
 import { ServiceCardsGrid } from "./ServiceCardsGrid";
 import { SmartSearchBar } from "./SmartSearchBar";
-
-interface ChatTurn {
-  id: string;
-  query: string;
-  response: AskResponse;
-}
 
 export function CitizenAssistantShell() {
   const [selectedService, setSelectedService] = useState<ServiceCategory | null>(
@@ -65,7 +61,8 @@ export function CitizenAssistantShell() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [sidebarDesktopOpen, setSidebarDesktopOpen] = useState(true);
   const [sidebarMobileOpen, setSidebarMobileOpen] = useState(false);
-  const [activeHistoryId, setActiveHistoryId] = useState<string | null>(null);
+  const [activeChatId, setActiveChatId] = useState<string | null>(null);
+  const [threads, setThreads] = useState<ChatThread[]>([]);
   const [historyItems, setHistoryItems] = useState<SearchHistoryItem[]>([]);
   const [historyLoading] = useState(false);
   const [sessionId] = useState<string>(() => {
@@ -125,17 +122,49 @@ export function CitizenAssistantShell() {
   }, []);
 
   useEffect(() => {
-    if (!accessToken) return;
+    if (!accessToken || !userEmail) return;
     let active = true;
+    const storageKey = `govguide-threads:${userEmail}`;
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as ChatThread[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          Promise.resolve().then(() => {
+            if (active) setThreads(parsed);
+          });
+        }
+      }
+    } catch {
+      // Ignore storage parse error
+    }
+
     fetchSearchHistory(undefined, accessToken)
       .then((res) => {
-        if (active) setHistoryItems(res.items);
+        if (!active) return;
+        setHistoryItems(res.items);
+        setThreads((prev) => {
+          if (prev.length > 0) return prev;
+          return res.items.map((item) => ({
+            id: item.id,
+            title: item.query_text,
+            department_slug: item.department_slug,
+            updated_at: item.created_at,
+            turns: [
+              {
+                id: item.id,
+                query: item.query_text,
+                response: item.response_json,
+              },
+            ],
+          }));
+        });
       })
       .catch(() => {});
     return () => {
       active = false;
     };
-  }, [accessToken]);
+  }, [accessToken, userEmail]);
 
   const executeQuery = async (
     queryText: string,
@@ -155,12 +184,56 @@ export function CitizenAssistantShell() {
         scenario,
         accessToken
       );
-      setChatTurns((prev) => [
-        ...prev,
-        { id: `turn_${Date.now()}_${prev.length}`, query: queryText, response: res },
-      ]);
+      const newTurn: ChatTurn = {
+        id: `turn_${Date.now()}_${chatTurns.length}`,
+        query: queryText,
+        response: res,
+      };
+      const nextTurns = [...chatTurns, newTurn];
+      setChatTurns(nextTurns);
       setQuery("");
-      setActiveHistoryId(null);
+
+      const chatId = activeChatId || `chat_${Date.now().toString(36)}`;
+      if (!activeChatId) {
+        setActiveChatId(chatId);
+      }
+
+      const nowIso = new Date().toISOString();
+      setThreads((prev) => {
+        const existingIdx = prev.findIndex((t) => t.id === chatId);
+        let updated: ChatThread[];
+        if (existingIdx >= 0) {
+          updated = [...prev];
+          updated[existingIdx] = {
+            ...updated[existingIdx],
+            updated_at: nowIso,
+            turns: nextTurns,
+          };
+        } else {
+          updated = [
+            {
+              id: chatId,
+              title: queryText,
+              department_slug: res.department || category || "general",
+              updated_at: nowIso,
+              turns: nextTurns,
+            },
+            ...prev,
+          ];
+        }
+        if (userEmail) {
+          try {
+            localStorage.setItem(
+              `govguide-threads:${userEmail}`,
+              JSON.stringify(updated.slice(0, 50))
+            );
+          } catch {
+            // Ignore storage quota errors
+          }
+        }
+        return updated;
+      });
+
       setQueryRunId((n) => n + 1);
       if (accessToken) {
         fetchSearchHistory(undefined, accessToken)
@@ -194,6 +267,7 @@ export function CitizenAssistantShell() {
     setSelectedService(null);
     setQuery("");
     setChatTurns([]);
+    setActiveChatId(null);
     setApiError(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -206,12 +280,15 @@ export function CitizenAssistantShell() {
     setUserEmail(null);
     setIsAdmin(false);
     setHistoryItems([]);
-    setActiveHistoryId(null);
+    setThreads([]);
+    setActiveChatId(null);
     handleResetHome();
   };
 
   const activeSourceCount = sources.filter((s) => s.status === "active").length;
   const visibleHistoryItems = accessToken ? historyItems : [];
+  const visibleThreads = accessToken ? threads : [];
+  const inActiveChat = Boolean(userEmail && (chatTurns.length > 0 || isLoading));
 
   return (
     <MotionConfig reducedMotion="user">
@@ -222,17 +299,17 @@ export function CitizenAssistantShell() {
             openMobile={sidebarMobileOpen}
             onCloseMobile={() => setSidebarMobileOpen(false)}
             onToggleDesktop={() => setSidebarDesktopOpen((v) => !v)}
-            historyItems={visibleHistoryItems}
+            threads={visibleThreads}
             historyLoading={historyLoading}
-            activeHistoryId={activeHistoryId}
+            activeChatId={activeChatId}
             onNewChat={handleResetHome}
-            onSelectHistory={(item) => {
+            onSelectThread={(thread) => {
               setQuery("");
-              setLastSubmittedQuery(item.query_text);
-              setChatTurns([
-                { id: item.id, query: item.query_text, response: item.response_json },
-              ]);
-              setActiveHistoryId(item.id);
+              setLastSubmittedQuery(
+                thread.turns[thread.turns.length - 1]?.query || thread.title
+              );
+              setChatTurns(thread.turns);
+              setActiveChatId(thread.id);
               setApiError(null);
               setQueryRunId((n) => n + 1);
             }}
@@ -268,8 +345,9 @@ export function CitizenAssistantShell() {
           id="main-content"
           className="mx-auto w-full max-w-5xl flex-1 space-y-8 px-3 pt-7 pb-24 sm:px-6 sm:pt-10 print:max-w-none print:space-y-0 print:p-0"
         >
-          {/* Compact Trust-First Hero */}
-          <section className="no-print mx-auto max-w-3xl space-y-3 text-center">
+          {/* Compact Trust-First Hero (Hidden once chat conversation starts, just like ChatGPT) */}
+          {!inActiveChat && (
+            <section className="no-print mx-auto max-w-3xl space-y-3 text-center">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-accent/25 bg-accent-soft px-3 py-1 text-xs font-bold text-accent">
               <ShieldCheck size={14} weight="fill" aria-hidden="true" />
               <span>Zero-Cost • Source-Verified • Anti-Hallucination</span>
@@ -324,21 +402,24 @@ export function CitizenAssistantShell() {
               ) : null}
             </div>
           </section>
+          )}
 
-          {/* 4 Department Cards (Click any department to view its services below) */}
-          <div className="no-print">
-            <ServiceCardsGrid
-              selectedService={selectedService}
-              onSelectService={setSelectedService}
-              isLoggedIn={Boolean(userEmail)}
-              onSelectSubService={(subQuery, cat) => {
-                setSelectedService(cat);
-                setQuery(subQuery);
-                executeQuery(subQuery, cat);
-              }}
-              onOpenAuth={() => setAuthOpen(true)}
-            />
-          </div>
+          {/* 4 Department Cards (Shown on welcome screen; hidden during active chat focus view) */}
+          {!inActiveChat && (
+            <div className="no-print">
+              <ServiceCardsGrid
+                selectedService={selectedService}
+                onSelectService={setSelectedService}
+                isLoggedIn={Boolean(userEmail)}
+                onSelectSubService={(subQuery, cat) => {
+                  setSelectedService(cat);
+                  setQuery(subQuery);
+                  executeQuery(subQuery, cat);
+                }}
+                onOpenAuth={() => setAuthOpen(true)}
+              />
+            </div>
+          )}
 
           {/* AI Query Bar & Multi-Turn Chat Thread (Unlocked After User Login) */}
           {userEmail && (

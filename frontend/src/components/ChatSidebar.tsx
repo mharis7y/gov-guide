@@ -15,7 +15,7 @@ import {
   UserCircle,
   X,
 } from "@phosphor-icons/react";
-import type { SearchHistoryItem } from "@/lib/types";
+import type { ChatThread } from "@/lib/types";
 import { cn, formatVerifiedDate } from "@/lib/utils";
 
 interface ChatSidebarProps {
@@ -23,11 +23,11 @@ interface ChatSidebarProps {
   openMobile: boolean;
   onCloseMobile: () => void;
   onToggleDesktop: () => void;
-  historyItems: SearchHistoryItem[];
+  threads: ChatThread[];
   historyLoading: boolean;
-  activeHistoryId: string | null;
+  activeChatId: string | null;
   onNewChat: () => void;
-  onSelectHistory: (item: SearchHistoryItem) => void;
+  onSelectThread: (thread: ChatThread) => void;
   userEmail: string | null;
   isAdmin: boolean;
   onOpenAuth: () => void;
@@ -39,11 +39,11 @@ export function ChatSidebar({
   openMobile,
   onCloseMobile,
   onToggleDesktop,
-  historyItems,
+  threads,
   historyLoading,
-  activeHistoryId,
+  activeChatId,
   onNewChat,
-  onSelectHistory,
+  onSelectThread,
   userEmail,
   isAdmin,
   onOpenAuth,
@@ -53,13 +53,14 @@ export function ChatSidebar({
 
   const filteredItems = useMemo(() => {
     const q = filterText.trim().toLowerCase();
-    if (!q) return historyItems;
-    return historyItems.filter(
-      (item) =>
-        item.query_text.toLowerCase().includes(q) ||
-        (item.department_slug || "").toLowerCase().includes(q)
+    if (!q) return threads;
+    return threads.filter(
+      (t) =>
+        t.title.toLowerCase().includes(q) ||
+        (t.department_slug || "").toLowerCase().includes(q) ||
+        t.turns.some((turn) => turn.query.toLowerCase().includes(q))
     );
-  }, [historyItems, filterText]);
+  }, [threads, filterText]);
 
   const sidebarContent = (
     <div className="flex h-full w-72 flex-col border-r border-border bg-surface">
@@ -191,14 +192,14 @@ export function ChatSidebar({
                 </p>
               </div>
             ) : (
-              filteredItems.map((item) => {
-                const isActive = activeHistoryId === item.id;
+              filteredItems.map((thread) => {
+                const isActive = activeChatId === thread.id;
                 return (
                   <button
-                    key={item.id}
+                    key={thread.id}
                     type="button"
                     onClick={() => {
-                      onSelectHistory(item);
+                      onSelectThread(thread);
                       onCloseMobile();
                     }}
                     className={cn(
@@ -209,13 +210,18 @@ export function ChatSidebar({
                     )}
                   >
                     <p className="line-clamp-2 text-xs leading-snug font-semibold text-foreground group-hover:text-accent">
-                      {item.query_text}
+                      {thread.title}
                     </p>
                     <div className="mt-1.5 flex items-center justify-between gap-2 font-mono text-[10px] text-muted-foreground">
-                      <span className="rounded bg-surface-muted px-1.5 py-0.5 font-bold text-accent uppercase">
-                        {item.department_slug || "general"}
-                      </span>
-                      <span>{formatVerifiedDate(item.created_at.slice(0, 10))}</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="rounded bg-surface-muted px-1.5 py-0.5 font-bold text-accent uppercase">
+                          {thread.department_slug || "general"}
+                        </span>
+                        {thread.turns.length > 1 && (
+                          <span>{thread.turns.length} msgs</span>
+                        )}
+                      </div>
+                      <span>{formatVerifiedDate(thread.updated_at.slice(0, 10))}</span>
                     </div>
                   </button>
                 );
