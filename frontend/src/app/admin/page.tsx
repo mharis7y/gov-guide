@@ -564,8 +564,8 @@ export default function AdminConsolePage() {
                 </div>
               )}
 
-              {/* Overview Stats (Always shown on Overview, compact on others) */}
-              {stats && (
+              {/* Overview Stats & Health (Shown only on Overview & Telemetry tab) */}
+              {section === "overview" && stats && (
                 <div className="space-y-4">
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     <div className="rounded-2xl border border-border bg-surface p-4">
