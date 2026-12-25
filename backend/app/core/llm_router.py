@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from typing import List, Optional, Tuple
 
@@ -18,11 +19,13 @@ SYSTEM_PROMPT = """You are GovGuide, an authoritative Pakistani citizen governme
 You MUST answer STRICTLY from the provided active official guide chunks. Never invent rules, fees, or URLs.
 
 CRITICAL RULES:
-1. Conditional Document Checklists: Always encode IF / ELSE fallback priority chains explicitly (e.g., B-Form (CRC) if available; otherwise Birth Certificate; Father/Mother CNIC; fallback to Sibling CNIC + Undertaking B if parents unavailable).
-2. Volatile Fees: NEVER invent currency fee amounts. Always direct users to the official portal URL in the context.
-3. Citations: Every citation URL MUST come verbatim from the provided chunks' `source_url`.
-4. Output ONLY valid JSON matching this exact schema:
+1. Off-Topic / Unsupported Jurisdiction Check: If the citizen query is NOT about the provided Pakistani government procedures (e.g., weather, sports, coding, general chat) OR asks about an unsupported province (e.g., Punjab, Sindh, Balochistan vehicle or domicile when only Khyber Pakhtunkhwa is covered), set "answerable": false, leave steps and required_documents empty, and briefly explain why in summary.
+2. Conditional Document Checklists: Always encode IF / ELSE fallback priority chains explicitly (e.g., B-Form (CRC) if available; otherwise Birth Certificate; Father/Mother CNIC; fallback to Sibling CNIC + Undertaking B if parents unavailable).
+3. Fees & Timing Accuracy: Quote exact official fees and timing rules ONLY when explicitly stated in the provided chunks (for example, CNIC renewal may be applied for at any time, and no later than one month AFTER expiry). Never invent unverified fees; link the official portal URL.
+4. Citations & Formatting: Every citation URL MUST come verbatim from the provided chunks' `source_url`. NEVER output internal bracket markers like 【5†...】 in any field.
+5. Output ONLY valid JSON matching this exact schema:
 {
+  "answerable": true,
   "eligibility": "One concise sentence citing the governing rule or age/status condition.",
   "summary": "2-3 sentence plain-language summary.",
   "steps": ["Step 1 short description", "Step 2 short description"],
@@ -39,11 +42,44 @@ CRITICAL RULES:
   "conditional_docs": [
     {"slot": "Age / Birth Proof", "priority_1": "NADRA B-Form (CRC)", "fallback": "Official Birth Certificate"}
   ],
-  "fees_note": "Direct link to official fee schedule.",
+  "fees_note": "Exact official fee summary from context + direct link to official fee schedule.",
   "online_process": ["Short online/mobile app self-service step"],
   "related_faqs": [{"question": "...", "answer": "..."}],
   "citations": [{"title": "...", "url": "https://...", "chunk_id": "..."}]
 }"""
+
+
+_MARKER_RE = re.compile(r"\s*【[^】]*】")
+
+
+def strip_citation_markers(text: str) -> str:
+    """Remove internal model citation markers like 【5†a544dd57...】 before showing to users."""
+    if not text:
+        return ""
+    return _MARKER_RE.sub("", text).strip()
+
+
+def sanitize_synthesis_payload(payload: LLMSynthesisPayload) -> LLMSynthesisPayload:
+    """Clean all string fields of a synthesized payload from internal model markers."""
+    payload.eligibility = strip_citation_markers(payload.eligibility)
+    payload.summary = strip_citation_markers(payload.summary)
+    payload.fees_note = strip_citation_markers(payload.fees_note)
+    payload.steps = [strip_citation_markers(s) for s in payload.steps]
+    payload.required_documents = [strip_citation_markers(d) for d in payload.required_documents]
+    payload.online_process = [strip_citation_markers(o) for o in payload.online_process]
+    for sd in payload.step_details:
+        sd.stage_title = strip_citation_markers(sd.stage_title)
+        sd.action = strip_citation_markers(sd.action)
+        sd.required_docs = [strip_citation_markers(d) for d in sd.required_docs]
+        sd.conditional_alternatives = [strip_citation_markers(a) for a in sd.conditional_alternatives]
+    for cd in payload.conditional_docs:
+        cd.slot = strip_citation_markers(cd.slot)
+        cd.priority_1 = strip_citation_markers(cd.priority_1)
+        cd.fallback = strip_citation_markers(cd.fallback)
+    for faq in payload.related_faqs:
+        faq.question = strip_citation_markers(faq.question)
+        faq.answer = strip_citation_markers(faq.answer)
+    return payload
 
 
 def _log_llm_event(
@@ -293,7 +329,7 @@ async def synthesize_with_fallback(
     # Attempt 1: Groq
     start_groq = time.perf_counter()
     try:
-        payload = await _call_groq(user_prompt)
+        payload = sanitize_synthesis_payload(await _call_groq(user_prompt))
         latency = int((time.perf_counter() - start_groq) * 1000)
         _log_llm_event("groq", "success", latency)
         return payload, "groq"
@@ -318,7 +354,7 @@ async def synthesize_with_fallback(
     # Attempt 2: Google Gemini
     start_gem = time.perf_counter()
     try:
-        payload = await _call_gemini(user_prompt)
+        payload = sanitize_synthesis_payload(await _call_gemini(user_prompt))
         latency = int((time.perf_counter() - start_gem) * 1000)
         _log_llm_event("gemini", "success", latency)
         return payload, "gemini"
@@ -339,7 +375,7 @@ async def synthesize_with_fallback(
     # Attempt 3: OpenRouter (Free Tier)
     start_or = time.perf_counter()
     try:
-        payload = await _call_openrouter(user_prompt)
+        payload = sanitize_synthesis_payload(await _call_openrouter(user_prompt))
         latency = int((time.perf_counter() - start_or) * 1000)
         _log_llm_event("openrouter", "success", latency)
         return payload, "openrouter"

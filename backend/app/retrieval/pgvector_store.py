@@ -161,7 +161,7 @@ async def search_pgvector(
     query: str,
     department: Optional[str] = None,
     limit: int = 8,
-    score_threshold: float = 0.35,
+    score_threshold: float = 0.60,
 ) -> List[dict]:
     """Pre-filtered dense vector search via Supabase pgvector RPC match_active_chunks."""
     sb = get_supabase_client()

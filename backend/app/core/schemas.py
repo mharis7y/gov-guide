@@ -50,10 +50,11 @@ class QueryRequest(BaseModel):
 
 
 class LLMSynthesisPayload(BaseModel):
-    """Strict JSON schema expected from Groq / Gemini LLM synthesis."""
+    """Strict JSON schema expected from Groq / Gemini / OpenRouter LLM synthesis."""
 
-    eligibility: str
-    summary: str
+    answerable: bool = True
+    eligibility: str = ""
+    summary: str = ""
     steps: List[str] = Field(default_factory=list)
     step_details: List[StepDetail] = Field(default_factory=list)
     required_documents: List[str] = Field(default_factory=list)

@@ -72,7 +72,7 @@ Source: https://www.nadra.gov.pk/feeStructure (NADRA shows "Last Updated 04-12-2
 ## 1.7 Renewal, Modification and Lost Card (Official NADRA page, read 25 Dec 2026)
 Source: https://www.nadra.gov.pk/identityDocument/cnic
 **Renew a CNIC**
-- Under Rule 12 of the NADRA (NIC) Rules, you must apply for renewal at any time, but not later than one month after the card expires (or its validity ends early).
+- Under Rule 12 of the NADRA (NIC) Rules, you can apply for renewal at any time, and must apply no later than one month **after** the card expires (or its validity ends early).
 - What you need: your CNIC number.
 - Apply at a NADRA Registration Centre or through the PakID app.
 **Update or correct (modify) a CNIC**

@@ -1,7 +1,9 @@
 from fastapi.testclient import TestClient
 
+from app.api import citizen as citizen_api
 from app.core.guardrails import scan_for_pii, verify_citations
-from app.core.schemas import Citation
+from app.core.llm_router import strip_citation_markers
+from app.core.schemas import Citation, LLMSynthesisPayload
 from app.main import app
 
 
@@ -41,3 +43,43 @@ def test_citation_verification_gate_strips_unknown_urls():
     verified = verify_citations(llm_citations, chunks)
     assert len(verified) == 1
     assert verified[0].url == "https://www.nadra.gov.pk/identityDocument/cnic"
+
+
+def test_strip_citation_markers_removes_bracket_tokens():
+    raw = "Renew within one month after expiry 【5†a544dd57-1234】 at any NRC."
+    assert strip_citation_markers(raw) == "Renew within one month after expiry at any NRC."
+
+
+def test_off_topic_query_with_answerable_false_returns_not_found(monkeypatch):
+    async def fake_retrieve(*args, **kwargs):
+        return [
+            {
+                "chunk_id": "c1",
+                "department": "dgip_passport",
+                "source_title": "DGIP",
+                "source_url": "https://dgip.gov.pk/eServices/online-passport.php",
+                "last_verified": "2026-12-25",
+                "chunk_text": "Passport info",
+                "status": "active",
+            }
+        ]
+
+    async def fake_synth(*args, **kwargs):
+        return (
+            LLMSynthesisPayload(
+                answerable=False,
+                summary="Weather queries are outside GovGuide scope.",
+            ),
+            "groq",
+        )
+
+    monkeypatch.setattr(citizen_api, "retrieve_active_chunks", fake_retrieve)
+    monkeypatch.setattr(citizen_api, "synthesize_with_fallback", fake_synth)
+    monkeypatch.setattr(citizen_api, "get_cached_response", lambda *a, **kw: None)
+
+    client = TestClient(app)
+    res = client.post("/api/query", json={"query": "What is the weather in Karachi today?"})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["found"] is False
+    assert body["steps"] == []

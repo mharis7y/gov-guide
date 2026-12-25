@@ -127,6 +127,28 @@ async def _handle_citizen_query(
     # 4. Multi-provider LLM Router (Groq -> Gemini -> Excerpt Fallback)
     synthesis, provider_used = await synthesize_with_fallback(body.query, chunks)
 
+    if not synthesis.answerable:
+        portal_citations = [
+            Citation(title=meta["display_name"], url=meta["official_portal_url"])
+            for slug, meta in DEPARTMENT_META.items()
+            if dept is None or slug == dept
+        ]
+        return QueryResponse(
+            found=False,
+            department=dept,
+            service_category=DEPARTMENT_TO_FRONTEND.get(dept) if dept else None,
+            jurisdiction=DEPARTMENT_META[dept]["jurisdiction"] if dept else "Pakistan & KP",
+            summary=synthesis.summary
+            or (
+                "Your question is outside the verified Pakistani government procedures covered by GovGuide "
+                "(NADRA CNIC, DGIP Passport, KP Vehicle & Tax, and KP Domicile). Please check the official portals below."
+            ),
+            citations=portal_citations,
+            last_verified=last_verified,
+            cached=False,
+            provider_used=provider_used,
+        )
+
     # 5. Stage 4 Citation Verification Gate
     verified_citations = verify_citations(synthesis.citations, chunks)
     markdown_answer = render_markdown_answer(synthesis, verified_citations, last_verified)
