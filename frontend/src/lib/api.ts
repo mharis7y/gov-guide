@@ -330,3 +330,19 @@ export async function adminGetStats(accessToken: string): Promise<AdminStats> {
   }
   return res.json();
 }
+
+export async function adminLogin(
+  username: string,
+  password: string
+): Promise<{ access_token: string; email: string; role: string }> {
+  const res = await fetch(`${getApiBaseUrl()}/api/admin/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password }),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, body.detail || "Invalid admin credentials.");
+  }
+  return res.json();
+}

@@ -12,6 +12,7 @@ import {
   UserCircle,
   WarningCircle,
 } from "@phosphor-icons/react";
+import { adminLogin } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 
 export default function LoginPage() {
@@ -61,31 +62,31 @@ export default function LoginPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!supabase) {
-      setError("Supabase client is not configured.");
-      return;
-    }
     setError(null);
     setNotice(null);
     setLoading(true);
 
     try {
-      if (portalRole === "admin" || mode === "signin") {
-        const { data, error: err } = await supabase.auth.signInWithPassword({
+      if (portalRole === "admin") {
+        const res = await adminLogin(email.trim(), password);
+        sessionStorage.setItem("govguide-admin-token", res.access_token);
+        sessionStorage.setItem("govguide-admin-email", res.email);
+        router.push("/admin");
+        return;
+      }
+
+      if (!supabase) {
+        setError("Supabase client is not configured.");
+        return;
+      }
+
+      if (mode === "signin") {
+        const { error: err } = await supabase.auth.signInWithPassword({
           email: email.trim(),
           password,
         });
         if (err) throw err;
-        const userRole =
-          data.user?.app_metadata?.role || data.user?.user_metadata?.role;
-        if (portalRole === "admin" && userRole !== "admin") {
-          setError(
-            "This account does not have Admin privileges (role='admin'). Use Citizen Login or sign in with an admin account."
-          );
-          await supabase.auth.signOut();
-          return;
-        }
-        router.push(portalRole === "admin" ? "/admin" : "/");
+        router.push("/");
       } else {
         const { data, error: err } = await supabase.auth.signUp({
           email: email.trim(),
@@ -182,23 +183,27 @@ export default function LoginPage() {
           </div>
 
           <div className="mt-5 space-y-4">
-            <button
-              type="button"
-              onClick={handleGoogleLogin}
-              disabled={loading}
-              className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-border-strong bg-background px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-surface-muted disabled:opacity-60"
-            >
-              <GoogleLogo size={18} weight="bold" className="text-accent" />
-              <span>Continue with Google</span>
-            </button>
+            {portalRole === "citizen" && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleGoogleLogin}
+                  disabled={loading}
+                  className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-border-strong bg-background px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-surface-muted disabled:opacity-60"
+                >
+                  <GoogleLogo size={18} weight="bold" className="text-accent" />
+                  <span>Continue with Google</span>
+                </button>
 
-            <div className="relative flex items-center py-1">
-              <div className="grow border-t border-border" />
-              <span className="mx-3 shrink text-xs font-medium text-muted-foreground uppercase">
-                or with email
-              </span>
-              <div className="grow border-t border-border" />
-            </div>
+                <div className="relative flex items-center py-1">
+                  <div className="grow border-t border-border" />
+                  <span className="mx-3 shrink text-xs font-medium text-muted-foreground uppercase">
+                    or with email
+                  </span>
+                  <div className="grow border-t border-border" />
+                </div>
+              </>
+            )}
 
             {portalRole === "citizen" && (
               <div className="grid grid-cols-2 rounded-xl bg-surface-muted p-1">

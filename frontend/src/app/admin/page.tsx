@@ -25,18 +25,17 @@ import {
   adminGetStats,
   adminListDocs,
   adminListReports,
+  adminLogin,
   adminReindexDept,
   adminUpdateReport,
   adminUploadDoc,
 } from "@/lib/api";
-import { supabase } from "@/lib/supabase";
 import type {
   AdminDocRecord,
   AdminReportRecord,
   AdminStats,
   DepartmentSlug,
 } from "@/lib/types";
-import { AuthModal } from "@/components/AuthModal";
 
 const DEPARTMENTS: { slug: DepartmentSlug; label: string; defaultUrl: string }[] = [
   {
@@ -64,10 +63,18 @@ const DEPARTMENTS: { slug: DepartmentSlug; label: string; defaultUrl: string }[]
 type AdminSection = "overview" | "departments" | "triage";
 
 export default function AdminConsolePage() {
-  const [accessToken, setAccessToken] = useState<string | null>(null);
-  const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [authOpen, setAuthOpen] = useState(false);
+  const [accessToken, setAccessToken] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    return sessionStorage.getItem("govguide-admin-token");
+  });
+  const [userEmail, setUserEmail] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    return sessionStorage.getItem("govguide-admin-email");
+  });
+  const [adminUserInput, setAdminUserInput] = useState("");
+  const [adminPassInput, setAdminPassInput] = useState("");
+  const [loginLoading, setLoginLoading] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const [section, setSection] = useState<AdminSection>("departments");
@@ -89,28 +96,8 @@ export default function AdminConsolePage() {
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
 
-  useEffect(() => {
-    if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => {
-      const sess = data.session;
-      setAccessToken(sess?.access_token ?? null);
-      setUserEmail(sess?.user?.email ?? null);
-      const role = sess?.user?.app_metadata?.role || sess?.user?.user_metadata?.role;
-      setIsAdmin(role === "admin");
-    });
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, sess) => {
-      setAccessToken(sess?.access_token ?? null);
-      setUserEmail(sess?.user?.email ?? null);
-      const role = sess?.user?.app_metadata?.role || sess?.user?.user_metadata?.role;
-      setIsAdmin(role === "admin");
-    });
-    return () => {
-      sub.subscription.unsubscribe();
-    };
-  }, []);
-
   const loadData = useCallback(async () => {
-    if (!accessToken || !isAdmin) return;
+    if (!accessToken) return;
     setLoading(true);
     setError(null);
     try {
@@ -123,14 +110,20 @@ export default function AdminConsolePage() {
       setReports(reportsRes.reports);
       setStats(statsRes);
     } catch (err) {
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+        sessionStorage.removeItem("govguide-admin-token");
+        sessionStorage.removeItem("govguide-admin-email");
+        setAccessToken(null);
+        setUserEmail(null);
+      }
       setError(err instanceof ApiError ? err.message : "Failed to load admin data.");
     } finally {
       setLoading(false);
     }
-  }, [accessToken, activeDept, isAdmin]);
+  }, [accessToken, activeDept]);
 
   useEffect(() => {
-    if (!accessToken || !isAdmin) return;
+    if (!accessToken) return;
     let active = true;
     Promise.all([
       adminListDocs(activeDept, accessToken),
@@ -146,12 +139,18 @@ export default function AdminConsolePage() {
       })
       .catch((err) => {
         if (!active) return;
+        if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+          sessionStorage.removeItem("govguide-admin-token");
+          sessionStorage.removeItem("govguide-admin-email");
+          setAccessToken(null);
+          setUserEmail(null);
+        }
         setError(err instanceof ApiError ? err.message : "Failed to load admin data.");
       });
     return () => {
       active = false;
     };
-  }, [accessToken, activeDept, isAdmin]);
+  }, [accessToken, activeDept]);
 
   const handleDeptChange = (slug: DepartmentSlug) => {
     setActiveDept(slug);
@@ -222,9 +221,28 @@ export default function AdminConsolePage() {
     }
   };
 
-  const handleSignOut = async () => {
-    if (supabase) {
-      await supabase.auth.signOut();
+  const handleSignOut = () => {
+    sessionStorage.removeItem("govguide-admin-token");
+    sessionStorage.removeItem("govguide-admin-email");
+    setAccessToken(null);
+    setUserEmail(null);
+  };
+
+  const handleAdminLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError(null);
+    setLoginLoading(true);
+    try {
+      const res = await adminLogin(adminUserInput.trim(), adminPassInput);
+      sessionStorage.setItem("govguide-admin-token", res.access_token);
+      sessionStorage.setItem("govguide-admin-email", res.email);
+      setAccessToken(res.access_token);
+      setUserEmail(res.email);
+      setAdminPassInput("");
+    } catch (err: unknown) {
+      setLoginError(err instanceof Error ? err.message : "Invalid admin credentials.");
+    } finally {
+      setLoginLoading(false);
     }
   };
 
@@ -358,7 +376,7 @@ export default function AdminConsolePage() {
 
   return (
     <div className="flex h-screen overflow-hidden bg-background text-foreground">
-      {accessToken && isAdmin && (
+      {accessToken && (
         <>
           <aside className="hidden shrink-0 lg:block">{taskbarContent}</aside>
           {mobileNavOpen && (
@@ -377,7 +395,7 @@ export default function AdminConsolePage() {
         <header className="sticky top-0 z-30 border-b border-border bg-surface/90 backdrop-blur-md">
           <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
             <div className="flex items-center gap-2.5">
-              {accessToken && isAdmin && (
+              {accessToken && (
                 <button
                   type="button"
                   onClick={() => setMobileNavOpen(true)}
@@ -406,13 +424,13 @@ export default function AdminConsolePage() {
             </div>
 
             {!accessToken ? (
-              <button
-                type="button"
-                onClick={() => setAuthOpen(true)}
-                className="min-h-10 cursor-pointer rounded-xl bg-accent px-4 text-xs font-bold text-accent-foreground hover:bg-accent-hover"
+              <Link
+                href="/"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 text-xs font-semibold text-foreground hover:bg-surface-muted"
               >
-                Admin Sign In
-              </button>
+                <ArrowLeft size={14} weight="bold" />
+                <span>Citizen Portal</span>
+              </Link>
             ) : (
               <button
                 type="button"
@@ -428,54 +446,65 @@ export default function AdminConsolePage() {
 
         <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-7 sm:px-6">
           {!accessToken ? (
-            <div className="rounded-2xl border border-border bg-surface p-8 text-center">
-              <ShieldCheck size={40} weight="duotone" className="mx-auto text-accent" />
-              <h2 className="mt-3 font-display text-xl font-extrabold">
-                Admin Authentication Required
-              </h2>
-              <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-                Sign in with an administrator account (<code className="font-mono">role = &apos;admin&apos;</code> in Supabase <code className="font-mono">app_metadata</code>).
-              </p>
-              <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setAuthOpen(true)}
-                  className="min-h-11 cursor-pointer rounded-xl bg-accent px-6 text-sm font-bold text-accent-foreground hover:bg-accent-hover"
-                >
-                  Admin Sign In
-                </button>
-                <Link
-                  href="/login"
-                  className="inline-flex min-h-11 items-center rounded-xl border border-border bg-background px-5 text-sm font-semibold text-foreground hover:bg-surface-muted"
-                >
-                  Open Full Login Page
-                </Link>
+            <div className="mx-auto max-w-md rounded-2xl border border-border bg-surface p-6 shadow-xl">
+              <div className="text-center">
+                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-soft text-accent">
+                  <LockSimple size={24} weight="duotone" />
+                </span>
+                <h2 className="mt-3 font-display text-xl font-extrabold">
+                  Admin Console Sign In
+                </h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Fixed administrator credentials required. Google OAuth and public sign-up are disabled.
+                </p>
               </div>
-            </div>
-          ) : !isAdmin ? (
-            <div className="rounded-2xl border border-danger/30 bg-surface p-8 text-center">
-              <LockSimple size={40} weight="duotone" className="mx-auto text-danger" />
-              <h2 className="mt-3 font-display text-xl font-extrabold text-foreground">
-                403 — Citizen Account Detected
-              </h2>
-              <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-                Signed in as <strong className="text-foreground">{userEmail}</strong>. Standard citizen accounts cannot access department document management or report triage.
-              </p>
-              <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+
+              <form onSubmit={handleAdminLogin} className="mt-5 space-y-3.5">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold">
+                    Admin Username / Email
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={adminUserInput}
+                    onChange={(e) => setAdminUserInput(e.target.value)}
+                    placeholder="admin@govguide.pk"
+                    className="min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold">
+                    Admin Password
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    value={adminPassInput}
+                    onChange={(e) => setAdminPassInput(e.target.value)}
+                    placeholder="Enter admin password"
+                    className="min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"
+                  />
+                </div>
+
+                {loginError && (
+                  <div
+                    role="alert"
+                    className="flex items-center gap-2 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-xs font-medium text-danger"
+                  >
+                    <WarningCircle size={15} weight="fill" />
+                    <span>{loginError}</span>
+                  </div>
+                )}
+
                 <button
-                  type="button"
-                  onClick={handleSignOut}
-                  className="min-h-11 cursor-pointer rounded-xl bg-accent px-5 text-sm font-bold text-accent-foreground hover:bg-accent-hover"
+                  type="submit"
+                  disabled={loginLoading}
+                  className="min-h-11 w-full cursor-pointer rounded-xl bg-accent px-4 text-sm font-bold text-accent-foreground hover:bg-accent-hover disabled:opacity-60"
                 >
-                  Sign Out &amp; Switch to Admin
+                  {loginLoading ? "Verifying..." : "Sign In to Admin Console"}
                 </button>
-                <Link
-                  href="/"
-                  className="inline-flex min-h-11 items-center rounded-xl border border-border bg-background px-5 text-sm font-semibold text-foreground hover:bg-surface-muted"
-                >
-                  Return to Citizen Portal
-                </Link>
-              </div>
+              </form>
             </div>
           ) : (
             <>
@@ -779,12 +808,6 @@ export default function AdminConsolePage() {
         </main>
       </div>
 
-      <AuthModal
-        open={authOpen}
-        onOpenChange={setAuthOpen}
-        onSuccess={loadData}
-        redirectPath="/admin"
-      />
     </div>
   );
 }

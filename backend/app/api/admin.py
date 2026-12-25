@@ -1,15 +1,18 @@
 from __future__ import annotations
 
+import hmac
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+import jwt
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from pydantic import BaseModel
 
 from app.core.auth import AuthenticatedUser, require_admin
 from app.core.cache import invalidate_department_cache
-from app.core.config import DEPARTMENT_META, normalize_department
+from app.core.config import DEPARTMENT_META, get_settings, normalize_department
 from app.core.schemas import AdminReportPatchRequest, AdminTextUploadRequest
 from app.db.supabase_client import get_supabase_client
 from app.ingestion.chunker import chunk_document
@@ -18,11 +21,49 @@ from app.retrieval.bm25_index import get_bm25_store
 from app.retrieval.pgvector_store import supersede_department_pgvector, upsert_chunks_pgvector
 
 logger = logging.getLogger(__name__)
+login_router = APIRouter(prefix="/api/admin", tags=["admin-auth"])
 router = APIRouter(
     prefix="/api/admin",
     tags=["admin"],
     dependencies=[Depends(require_admin)],
 )
+
+
+class AdminLoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+@login_router.post("/login")
+async def admin_fixed_login(body: AdminLoginRequest) -> dict:
+    """Fixed Admin username/password login (no Google OAuth, no public sign-up)."""
+    settings = get_settings()
+    valid_user = hmac.compare_digest(
+        body.username.strip().lower(), settings.admin_username.strip().lower()
+    )
+    valid_pass = hmac.compare_digest(body.password, settings.admin_password)
+    if not (valid_user and valid_pass):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid admin username or password.",
+        )
+
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": "admin",
+        "email": settings.admin_username,
+        "aud": "govguide-admin",
+        "app_metadata": {"role": "admin"},
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(hours=12)).timestamp()),
+    }
+    token = jwt.encode(payload, settings.effective_admin_jwt_secret, algorithm="HS256")
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "email": settings.admin_username,
+        "role": "admin",
+    }
 
 
 def _validate_dept(slug: str) -> str:

@@ -43,6 +43,23 @@ def get_optional_user(
     token = credentials.credentials
     settings = get_settings()
 
+    # 1. Check dedicated Admin JWT first
+    try:
+        admin_payload = jwt.decode(
+            token,
+            settings.effective_admin_jwt_secret,
+            algorithms=["HS256"],
+            audience="govguide-admin",
+        )
+        if _extract_role(admin_payload) == "admin":
+            return AuthenticatedUser(
+                user_id=str(admin_payload.get("sub", "admin")),
+                email=admin_payload.get("email"),
+                role="admin",
+            )
+    except jwt.PyJWTError:
+        pass
+
     if settings.supabase_jwt_secret:
         try:
             payload = jwt.decode(

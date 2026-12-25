@@ -91,10 +91,19 @@ class Settings(BaseSettings):
     openrouter_embedding_model: str = "openai/text-embedding-3-small"
     openrouter_timeout_seconds: float = 15.0
 
+    # Admin Fixed Credentials (No OAuth / No Public Sign-Up)
+    admin_username: str = "admin@govguide.pk"
+    admin_password: str = "GovGuide@Admin2026!"
+    admin_jwt_secret: str = ""
+
     # Rate Limiting & Cache
     rate_limit_query: str = "15/minute"
     rate_limit_report: str = "5/minute"
     cache_ttl_hours: int = 24
+
+    @property
+    def effective_admin_jwt_secret(self) -> str:
+        return self.admin_jwt_secret or self.supabase_jwt_secret or "govguide-local-admin-secret-key-32b"
 
     @property
     def cors_origins_list(self) -> List[str]:

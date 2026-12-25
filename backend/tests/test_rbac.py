@@ -47,3 +47,22 @@ def test_admin_routes_require_admin_role(monkeypatch):
     )
     assert res_admin.status_code == 200
     assert res_admin.json()["department"] == "nadra"
+
+    # 4. Fixed Admin login endpoint -> wrong password 401, valid credentials 200 + access
+    bad_login = client.post(
+        "/api/admin/login",
+        json={"username": settings.admin_username, "password": "wrong-password"},
+    )
+    assert bad_login.status_code == 401
+
+    good_login = client.post(
+        "/api/admin/login",
+        json={"username": settings.admin_username, "password": settings.admin_password},
+    )
+    assert good_login.status_code == 200
+    fixed_token = good_login.json()["access_token"]
+    res_fixed = client.get(
+        "/api/admin/departments/nadra/docs",
+        headers={"Authorization": f"Bearer {fixed_token}"},
+    )
+    assert res_fixed.status_code == 200

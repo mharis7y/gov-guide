@@ -45,4 +45,5 @@ app.add_middleware(
 
 app.include_router(health.router)
 app.include_router(citizen.router)
+app.include_router(admin.login_router)
 app.include_router(admin.router)
