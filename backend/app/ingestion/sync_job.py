@@ -19,7 +19,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 logger = logging.getLogger(__name__)
 
 
-async def seed_curated_guides() -> None:
+async def seed_curated_guides(force: bool = False) -> None:
     """Ingest curated Markdown guides from data/verified_guides/ into Supabase, Qdrant, and BM25."""
     guides_dir = ROOT_DIR / "data" / "verified_guides"
     sb = get_supabase_client()
@@ -46,7 +46,7 @@ async def seed_curated_guides() -> None:
                     .eq("status", "active")
                     .execute()
                 )
-                if existing.data and any(r["content_hash"] == parsed.content_hash for r in existing.data):
+                if not force and existing.data and any(r["content_hash"] == parsed.content_hash for r in existing.data):
                     logger.info("[%s] Unchanged (hash=%s)", dept, parsed.content_hash[:10])
                     continue
                 if existing.data:
@@ -242,10 +242,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="GovGuide RAG Ingestion & Daily Change Check")
     parser.add_argument("--seed-local", action="store_true", help="Seed curated Markdown guides")
     parser.add_argument("--check-live", action="store_true", help="Run daily SHA-256 URL check")
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="With --seed-local: load a guide again even if its text did not change (use after a chunker change)",
+    )
     args = parser.parse_args()
 
     if args.seed_local:
-        asyncio.run(seed_curated_guides())
+        asyncio.run(seed_curated_guides(force=args.force))
     if args.check_live or not args.seed_local:
         asyncio.run(check_live_sources())
 

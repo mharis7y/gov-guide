@@ -35,11 +35,11 @@ The page does not explain how "value of the vehicle" is decided. Ask the distric
 Source: https://www.kpexcise.gov.pk/new/mvtax/ (read 25 Dec 2026)
 
 ## 3.3 Advance Tax (Withholding Tax) on Motor Vehicles — FBR Rates for Filers and Non-Filers
-Advance income tax on motor vehicles is a **federal tax** (Section 231B of the Income Tax Ordinance, 2001). The provincial Excise office collects it when a vehicle is registered or transferred. The official rates are in the FBR "Withholding Income Tax Rate Card", marked "updated up to June 30, 2026 as per Finance Act, 2026":
+Advance income tax on motor vehicles is a **federal tax** (Section 231B of the Income Tax Ordinance, 2001). The rates are set by the Federal Board of Revenue (FBR), not by the Khyber Pakhtunkhwa Excise department. The rates in this section come only from the FBR "Withholding Income Tax Rate Card", marked "updated up to June 30, 2026 as per Finance Act, 2026". The KP Excise website does not publish or confirm these rates. The Excise office collects the tax when a vehicle is registered or transferred.
 https://download1.fbr.gov.pk/Docs/202681113864992WithholdingTaxRatesCard2027.pdf
 "ATL" means the person is on the Active Taxpayer List (a filer). "Non-ATL" means a non-filer, who pays a higher rate.
 
-**Note:** the KP Excise Motor Vehicle Tax page still shows an older-looking table with fixed rupee amounts (for example Rs 10,000 filer / Rs 30,000 non-filer for up to 850 cc). Those amounts do not appear on the FBR 2026 card. Use the FBR rates below, and ask the Excise office which rate applies to your vehicle.
+**Note:** the KP Excise Motor Vehicle Tax page (https://www.kpexcise.gov.pk/new/mvtax/) still shows an older-looking table with fixed rupee amounts (for example Rs 10,000 filer / Rs 30,000 non-filer for up to 850 cc). Those amounts do not appear on the FBR 2026 card, so a person who opens the KP Excise page will see different numbers. The rates below are the FBR's alone. To know which rate applies to a particular vehicle, ask the district Excise office.
 
 **When each sub-section applies** (the FBR card does not say; this is from the Income Tax Ordinance text on the FBR website, amended up to 30 June 2022):
 - **231B(1)** at the **registration** of a motor vehicle: a percentage of the value.
@@ -63,6 +63,8 @@ https://download1.fbr.gov.pk/Docs/202681113864992WithholdingTaxRatesCard2027.pdf
 
 "Value" means: for an imported vehicle, the customs-assessed import value plus customs duty, federal excise duty and sales tax paid at import; for a locally made or assembled vehicle, the invoice value including all duties and taxes; for an auctioned vehicle, the auction value including all duties and taxes. Where engine capacity does not apply and the vehicle value is Rs 5 million or more, the rate is 3% of the value.
 
+Source: https://download1.fbr.gov.pk/Docs/202681113864992WithholdingTaxRatesCard2027.pdf (FBR Withholding Income Tax Rate Card, updated up to 30 June 2026)
+
 ## 3.3A Advance Tax When Ownership Is Transferred (Section 231B(2), FBR 2026 Card)
 Fixed rupee amounts at the **transfer of registration or ownership** of a motor vehicle, by engine capacity. ATL = filer, non-ATL = non-filer:
 
@@ -80,6 +82,8 @@ Fixed rupee amounts at the **transfer of registration or ownership** of a motor 
 
 The FBR card says these amounts are **reduced by 10% for each year since the vehicle was first registered in Pakistan**. Where engine capacity does not apply and the value is Rs 5 million or more, the amount is Rs 20,000.
 
+Source: https://download1.fbr.gov.pk/Docs/202681113864992WithholdingTaxRatesCard2027.pdf (FBR Withholding Income Tax Rate Card, updated up to 30 June 2026)
+
 ## 3.3B Advance Tax for a Locally Made Vehicle Sold Before Registration (Section 231B(2A), FBR 2026 Card)
 Collected at registration when a locally manufactured vehicle was sold by its first buyer before it was registered. ATL = filer, non-ATL = non-filer:
 
@@ -91,7 +95,7 @@ Collected at registration when a locally manufactured vehicle was sold by its fi
 
 These rates change with each federal budget (Finance Act, every June). Check the current FBR card or ask the Excise office before you pay.
 
-Sources: FBR Withholding Income Tax Rate Card (above); https://www.kpexcise.gov.pk/new/mvtax/ (read 25 Dec 2026)
+Source: https://download1.fbr.gov.pk/Docs/202681113864992WithholdingTaxRatesCard2027.pdf (FBR Withholding Income Tax Rate Card, updated up to 30 June 2026). KP Excise does not publish these rates.
 
 ## 3.4 Penalty for Late Registration
 If the owner of a vehicle that was imported or bought from an authorized manufacturer in the country does not register it **within 60 days** of import or purchase, the owner pays a penalty **in addition to** the registration fee. The official table (KP Finance Act 2011):
