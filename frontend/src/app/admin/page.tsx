@@ -3,19 +3,25 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowClockwise,
   ArrowLeft,
+  ArrowSquareOut,
   CheckCircle,
   FileText,
   Flag,
+  LockSimple,
   ShieldCheck,
+  SignOut,
   UploadSimple,
   WarningCircle,
   XCircle,
 } from "@phosphor-icons/react";
 import {
   ApiError,
+  adminGetStats,
   adminListDocs,
   adminListReports,
+  adminReindexDept,
   adminUpdateReport,
   adminUploadDoc,
 } from "@/lib/api";
@@ -23,6 +29,7 @@ import { supabase } from "@/lib/supabase";
 import type {
   AdminDocRecord,
   AdminReportRecord,
+  AdminStats,
   DepartmentSlug,
 } from "@/lib/types";
 import { AuthModal } from "@/components/AuthModal";
@@ -53,11 +60,14 @@ const DEPARTMENTS: { slug: DepartmentSlug; label: string; defaultUrl: string }[]
 export default function AdminConsolePage() {
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
 
   const [activeDept, setActiveDept] = useState<DepartmentSlug>("nadra");
   const [docs, setDocs] = useState<AdminDocRecord[]>([]);
   const [reports, setReports] = useState<AdminReportRecord[]>([]);
+  const [reportFilter, setReportFilter] = useState<"all" | "open" | "resolved" | "dismissed">("all");
+  const [stats, setStats] = useState<AdminStats | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -72,12 +82,17 @@ export default function AdminConsolePage() {
   useEffect(() => {
     if (!supabase) return;
     supabase.auth.getSession().then(({ data }) => {
-      setAccessToken(data.session?.access_token ?? null);
-      setUserEmail(data.session?.user?.email ?? null);
+      const sess = data.session;
+      setAccessToken(sess?.access_token ?? null);
+      setUserEmail(sess?.user?.email ?? null);
+      const role = sess?.user?.app_metadata?.role || sess?.user?.user_metadata?.role;
+      setIsAdmin(role === "admin");
     });
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      setAccessToken(session?.access_token ?? null);
-      setUserEmail(session?.user?.email ?? null);
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, sess) => {
+      setAccessToken(sess?.access_token ?? null);
+      setUserEmail(sess?.user?.email ?? null);
+      const role = sess?.user?.app_metadata?.role || sess?.user?.user_metadata?.role;
+      setIsAdmin(role === "admin");
     });
     return () => {
       sub.subscription.unsubscribe();
@@ -85,16 +100,18 @@ export default function AdminConsolePage() {
   }, []);
 
   const loadData = useCallback(async () => {
-    if (!accessToken) return;
+    if (!accessToken || !isAdmin) return;
     setLoading(true);
     setError(null);
     try {
-      const [docsRes, reportsRes] = await Promise.all([
+      const [docsRes, reportsRes, statsRes] = await Promise.all([
         adminListDocs(activeDept, accessToken),
         adminListReports(accessToken),
+        adminGetStats(accessToken),
       ]);
       setDocs(docsRes.documents);
       setReports(reportsRes.reports);
+      setStats(statsRes);
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
@@ -104,16 +121,21 @@ export default function AdminConsolePage() {
     } finally {
       setLoading(false);
     }
-  }, [accessToken, activeDept]);
+  }, [accessToken, activeDept, isAdmin]);
 
   useEffect(() => {
-    if (!accessToken) return;
+    if (!accessToken || !isAdmin) return;
     let active = true;
-    Promise.all([adminListDocs(activeDept, accessToken), adminListReports(accessToken)])
-      .then(([docsRes, reportsRes]) => {
+    Promise.all([
+      adminListDocs(activeDept, accessToken),
+      adminListReports(accessToken),
+      adminGetStats(accessToken),
+    ])
+      .then(([docsRes, reportsRes, statsRes]) => {
         if (!active) return;
         setDocs(docsRes.documents);
         setReports(reportsRes.reports);
+        setStats(statsRes);
         setError(null);
       })
       .catch((err) => {
@@ -123,7 +145,7 @@ export default function AdminConsolePage() {
     return () => {
       active = false;
     };
-  }, [accessToken, activeDept]);
+  }, [accessToken, activeDept, isAdmin]);
 
   const handleDeptChange = (slug: DepartmentSlug) => {
     setActiveDept(slug);
@@ -166,6 +188,19 @@ export default function AdminConsolePage() {
     }
   };
 
+  const handleClearDeptCache = async () => {
+    if (!accessToken) return;
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      await adminReindexDept(activeDept, accessToken);
+      setSuccessMsg(`Cleared query cache for ${activeDept}.`);
+      await loadData();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Could not clear cache.");
+    }
+  };
+
   const handleReportStatus = async (
     reportId: string,
     status: "resolved" | "dismissed"
@@ -178,6 +213,16 @@ export default function AdminConsolePage() {
       setError(err instanceof Error ? err.message : "Could not update report.");
     }
   };
+
+  const handleSignOut = async () => {
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
+  };
+
+  const filteredReports = reports.filter((r) =>
+    reportFilter === "all" ? true : r.status === reportFilter
+  );
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -199,11 +244,21 @@ export default function AdminConsolePage() {
             </div>
           </div>
 
-          <div>
+          <div className="flex items-center gap-2">
             {accessToken ? (
-              <span className="rounded-full border border-border bg-surface-muted px-3 py-1 font-mono text-xs text-muted-foreground">
-                {userEmail || "Signed In"}
-              </span>
+              <>
+                <span className="hidden rounded-full border border-border bg-surface-muted px-3 py-1 font-mono text-xs text-muted-foreground sm:inline-block">
+                  {userEmail || "Signed In"}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-foreground hover:border-danger/50 hover:bg-danger-soft hover:text-danger"
+                >
+                  <SignOut size={15} weight="bold" />
+                  <span>Sign Out</span>
+                </button>
+              </>
             ) : (
               <button
                 type="button"
@@ -217,7 +272,7 @@ export default function AdminConsolePage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
         {!accessToken ? (
           <div className="rounded-2xl border border-border bg-surface p-8 text-center">
             <ShieldCheck size={40} weight="duotone" className="mx-auto text-accent" />
@@ -225,18 +280,92 @@ export default function AdminConsolePage() {
               Admin Authentication Required
             </h2>
             <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-              Sign in with an account that has <code className="font-mono">role = &apos;admin&apos;</code> in Supabase <code className="font-mono">app_metadata</code>.
+              Sign in with an administrator account (<code className="font-mono">role = &apos;admin&apos;</code> in Supabase <code className="font-mono">app_metadata</code>).
             </p>
-            <button
-              type="button"
-              onClick={() => setAuthOpen(true)}
-              className="mt-5 min-h-11 cursor-pointer rounded-xl bg-accent px-6 text-sm font-bold text-accent-foreground hover:bg-accent-hover"
-            >
-              Sign In
-            </button>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => setAuthOpen(true)}
+                className="min-h-11 cursor-pointer rounded-xl bg-accent px-6 text-sm font-bold text-accent-foreground hover:bg-accent-hover"
+              >
+                Admin Sign In
+              </button>
+              <Link
+                href="/login"
+                className="inline-flex min-h-11 items-center rounded-xl border border-border bg-background px-5 text-sm font-semibold text-foreground hover:bg-surface-muted"
+              >
+                Open Full Login Page
+              </Link>
+            </div>
+          </div>
+        ) : !isAdmin ? (
+          <div className="rounded-2xl border border-danger/30 bg-surface p-8 text-center">
+            <LockSimple size={40} weight="duotone" className="mx-auto text-danger" />
+            <h2 className="mt-3 font-display text-xl font-extrabold text-foreground">
+              403 — Citizen Account Detected
+            </h2>
+            <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
+              Signed in as <strong className="text-foreground">{userEmail}</strong>. Standard citizen accounts cannot access department document management or report triage.
+            </p>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="min-h-11 cursor-pointer rounded-xl bg-accent px-5 text-sm font-bold text-accent-foreground hover:bg-accent-hover"
+              >
+                Sign Out &amp; Switch to Admin
+              </button>
+              <Link
+                href="/"
+                className="inline-flex min-h-11 items-center rounded-xl border border-border bg-background px-5 text-sm font-semibold text-foreground hover:bg-surface-muted"
+              >
+                Return to Citizen Portal
+              </Link>
+            </div>
           </div>
         ) : (
           <>
+            {/* Overview Stats */}
+            {stats && (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="rounded-2xl border border-border bg-surface p-4">
+                  <p className="font-mono text-[11px] font-bold text-muted-foreground uppercase">
+                    Active Guides
+                  </p>
+                  <p className="mt-1 font-display text-2xl font-extrabold text-accent">
+                    {stats.active_docs}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-border bg-surface p-4">
+                  <p className="font-mono text-[11px] font-bold text-muted-foreground uppercase">
+                    Superseded
+                  </p>
+                  <p className="mt-1 font-display text-2xl font-extrabold text-foreground">
+                    {stats.superseded_docs}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-border bg-surface p-4">
+                  <p className="font-mono text-[11px] font-bold text-muted-foreground uppercase">
+                    Open Reports
+                  </p>
+                  <p className="mt-1 font-display text-2xl font-extrabold text-warning">
+                    {stats.open_reports}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-border bg-surface p-4">
+                  <p className="font-mono text-[11px] font-bold text-muted-foreground uppercase">
+                    Cached Queries
+                  </p>
+                  <p className="mt-1 font-display text-2xl font-extrabold text-foreground">
+                    {stats.cached_queries}
+                  </p>
+                  <p className="mt-0.5 font-mono text-[10px] text-muted-foreground">
+                    Groq {stats.llm_events.groq} • Gem {stats.llm_events.gemini} • OR {stats.llm_events.openrouter}
+                  </p>
+                </div>
+              </div>
+            )}
+
             {error && (
               <div
                 role="alert"
@@ -254,22 +383,33 @@ export default function AdminConsolePage() {
               </div>
             )}
 
-            {/* Department Isolation Tabs */}
-            <div className="flex flex-wrap gap-2 border-b border-border pb-3">
-              {DEPARTMENTS.map((dept) => (
-                <button
-                  key={dept.slug}
-                  type="button"
-                  onClick={() => handleDeptChange(dept.slug)}
-                  className={`min-h-10 cursor-pointer rounded-xl px-4 text-xs font-bold transition-colors sm:text-sm ${
-                    activeDept === dept.slug
-                      ? "bg-accent text-accent-foreground"
-                      : "border border-border bg-surface text-foreground hover:bg-surface-muted"
-                  }`}
-                >
-                  {dept.label}
-                </button>
-              ))}
+            {/* Department Isolation Tabs + Cache Clear */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+              <div className="flex flex-wrap gap-2">
+                {DEPARTMENTS.map((dept) => (
+                  <button
+                    key={dept.slug}
+                    type="button"
+                    onClick={() => handleDeptChange(dept.slug)}
+                    className={`min-h-10 cursor-pointer rounded-xl px-4 text-xs font-bold transition-colors sm:text-sm ${
+                      activeDept === dept.slug
+                        ? "bg-accent text-accent-foreground"
+                        : "border border-border bg-surface text-foreground hover:bg-surface-muted"
+                    }`}
+                  >
+                    {dept.label}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleClearDeptCache}
+                className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 text-xs font-semibold text-foreground hover:bg-surface-muted"
+              >
+                <ArrowClockwise size={15} weight="bold" />
+                <span>Clear {activeDept} Cache</span>
+              </button>
             </div>
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -371,7 +511,7 @@ export default function AdminConsolePage() {
                           className="flex flex-col justify-between gap-2 rounded-xl border border-border bg-background p-3 sm:flex-row sm:items-center"
                         >
                           <div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span className="font-mono text-xs font-bold text-foreground">
                                 v{doc.version}
                               </span>
@@ -393,6 +533,15 @@ export default function AdminConsolePage() {
                               {doc.last_verified_at.slice(0, 10)}
                             </p>
                           </div>
+                          <a
+                            href={doc.source_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline"
+                          >
+                            <span>Portal</span>
+                            <ArrowSquareOut size={13} weight="bold" />
+                          </a>
                         </div>
                       ))
                     )}
@@ -400,19 +549,37 @@ export default function AdminConsolePage() {
                 </section>
 
                 <section className="rounded-2xl border border-border bg-surface p-5">
-                  <div className="flex items-center gap-2">
-                    <Flag size={19} weight="duotone" className="text-warning" />
-                    <h2 className="font-display text-base font-bold">
-                      Outdated Info &amp; Drift Triage ({reports.length})
-                    </h2>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Flag size={19} weight="duotone" className="text-warning" />
+                      <h2 className="font-display text-base font-bold">
+                        Outdated Info &amp; Drift Triage ({filteredReports.length})
+                      </h2>
+                    </div>
+                    <div className="flex gap-1 rounded-lg bg-surface-muted p-1">
+                      {(["all", "open", "resolved", "dismissed"] as const).map((f) => (
+                        <button
+                          key={f}
+                          type="button"
+                          onClick={() => setReportFilter(f)}
+                          className={`cursor-pointer rounded-md px-2.5 py-1 font-mono text-[11px] font-bold capitalize ${
+                            reportFilter === f
+                              ? "bg-surface text-foreground shadow-xs"
+                              : "text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          {f}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                   <div className="mt-3 space-y-2.5">
-                    {reports.length === 0 ? (
+                    {filteredReports.length === 0 ? (
                       <p className="text-xs text-muted-foreground">
-                        No citizen reports or drift alerts in queue.
+                        No reports matching filter &ldquo;{reportFilter}&rdquo;.
                       </p>
                     ) : (
-                      reports.map((rep) => (
+                      filteredReports.map((rep) => (
                         <div
                           key={rep.id}
                           className="rounded-xl border border-border bg-background p-3.5 text-xs"
@@ -450,8 +617,13 @@ export default function AdminConsolePage() {
                               </div>
                             )}
                           </div>
+                          {rep.query_text && (
+                            <p className="mt-1 font-medium text-foreground">
+                              Query: {rep.query_text}
+                            </p>
+                          )}
                           {rep.user_note && (
-                            <p className="mt-1.5 text-muted-foreground">{rep.user_note}</p>
+                            <p className="mt-1 text-muted-foreground">{rep.user_note}</p>
                           )}
                         </div>
                       ))
@@ -464,7 +636,12 @@ export default function AdminConsolePage() {
         )}
       </main>
 
-      <AuthModal open={authOpen} onOpenChange={setAuthOpen} onSuccess={loadData} />
+      <AuthModal
+        open={authOpen}
+        onOpenChange={setAuthOpen}
+        onSuccess={loadData}
+        redirectPath="/admin"
+      />
     </div>
   );
 }
