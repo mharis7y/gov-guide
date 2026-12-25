@@ -145,6 +145,30 @@ export interface AdminReportRecord {
   created_at: string;
 }
 
+export interface AdminStats {
+  active_docs: number;
+  superseded_docs: number;
+  open_reports: number;
+  cached_queries: number;
+  llm_events: {
+    groq: number;
+    gemini: number;
+    openrouter: number;
+    fallback: number;
+  };
+  health?: {
+    database: "up" | "down";
+    pgvector: "up" | "down";
+    latency_ms: number;
+    active_chunks: number;
+    total_chunks: number;
+    history_rows: number;
+    estimated_mb: number;
+    free_tier_limit_mb: number;
+    vercel_hook_configured: boolean;
+  };
+}
+
 export type SimulatedApiScenario =
   | "auto"
   | "cached"

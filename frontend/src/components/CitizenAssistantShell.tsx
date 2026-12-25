@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { AnimatePresence, MotionConfig } from "motion/react";
 import { CheckCircle, ShieldCheck } from "@phosphor-icons/react";
 import {
@@ -20,6 +21,7 @@ import type {
 } from "@/lib/types";
 import { AnswerCard } from "./AnswerCard";
 import { AuthModal } from "./AuthModal";
+import { ChatSidebar } from "./ChatSidebar";
 import { ColdStartLoader } from "./ColdStartLoader";
 import { DevStateSimulator } from "./DevStateSimulator";
 import { ApiErrorAlert, SafeFallbackCard } from "./FallbackAndErrorStates";
@@ -51,6 +53,9 @@ export function CitizenAssistantShell() {
   const [reportOpen, setReportOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [sidebarDesktopOpen, setSidebarDesktopOpen] = useState(true);
+  const [sidebarMobileOpen, setSidebarMobileOpen] = useState(false);
+  const [activeHistoryId, setActiveHistoryId] = useState<string | null>(null);
   const [historyItems, setHistoryItems] = useState<SearchHistoryItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [sessionId] = useState<string>(() => {
@@ -109,6 +114,19 @@ export function CitizenAssistantShell() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!accessToken) return;
+    let active = true;
+    fetchSearchHistory(undefined, accessToken)
+      .then((res) => {
+        if (active) setHistoryItems(res.items);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [accessToken]);
+
   const executeQuery = async (
     queryText: string,
     category?: ServiceCategory
@@ -128,7 +146,13 @@ export function CitizenAssistantShell() {
         accessToken
       );
       setAnswer(res);
+      setActiveHistoryId(null);
       setQueryRunId((n) => n + 1);
+      if (accessToken) {
+        fetchSearchHistory(undefined, accessToken)
+          .then((hist) => setHistoryItems(hist.items))
+          .catch(() => {});
+      }
       window.setTimeout(() => {
         resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       }, 80);
@@ -161,39 +185,67 @@ export function CitizenAssistantShell() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleOpenHistory = async () => {
-    setHistoryOpen(true);
-    setHistoryLoading(true);
-    try {
-      const res = await fetchSearchHistory(sessionId, accessToken);
-      setHistoryItems(res.items);
-    } finally {
-      setHistoryLoading(false);
-    }
-  };
-
   const handleSignOut = async () => {
     if (supabase) {
       await supabase.auth.signOut();
     }
+    setAccessToken(undefined);
+    setUserEmail(null);
+    setIsAdmin(false);
+    setHistoryItems([]);
+    setActiveHistoryId(null);
+    handleResetHome();
   };
 
   const activeSourceCount = sources.filter((s) => s.status === "active").length;
+  const visibleHistoryItems = accessToken ? historyItems : [];
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="flex min-h-screen flex-col">
-        <Header
-          activeSourceCount={activeSourceCount}
-          onOpenSources={() => setSourcesOpen(true)}
-          onOpenHistory={handleOpenHistory}
-          onOpenAuth={() => setAuthOpen(true)}
-          onSignOut={handleSignOut}
-          userEmail={userEmail}
-          isAdmin={isAdmin}
-          onResetHome={handleResetHome}
-        />
-        <PiiSafetyBanner />
+      <div className="flex h-screen overflow-hidden bg-background">
+        {Boolean(userEmail) && (
+          <ChatSidebar
+            openDesktop={sidebarDesktopOpen}
+            openMobile={sidebarMobileOpen}
+            onCloseMobile={() => setSidebarMobileOpen(false)}
+            onToggleDesktop={() => setSidebarDesktopOpen((v) => !v)}
+            historyItems={visibleHistoryItems}
+            historyLoading={historyLoading}
+            activeHistoryId={activeHistoryId}
+            onNewChat={handleResetHome}
+            onSelectHistory={(item) => {
+              setQuery(item.query_text);
+              setLastSubmittedQuery(item.query_text);
+              setAnswer(item.response_json);
+              setActiveHistoryId(item.id);
+              setApiError(null);
+              setQueryRunId((n) => n + 1);
+            }}
+            userEmail={userEmail}
+            isAdmin={isAdmin}
+            onOpenAuth={() => setAuthOpen(true)}
+            onSignOut={handleSignOut}
+          />
+        )}
+
+        <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+          <Header
+            activeSourceCount={activeSourceCount}
+            onOpenSources={() => setSourcesOpen(true)}
+            sidebarOpen={sidebarDesktopOpen}
+            onToggleSidebar={() => {
+              if (window.innerWidth >= 1024) {
+                setSidebarDesktopOpen((v) => !v);
+              } else {
+                setSidebarMobileOpen((v) => !v);
+              }
+            }}
+            isLoggedIn={Boolean(userEmail)}
+            onOpenAuth={() => setAuthOpen(true)}
+            isAdmin={isAdmin}
+            onResetHome={handleResetHome}
+          />
+          <PiiSafetyBanner />
 
         <main
           id="main-content"
@@ -216,70 +268,118 @@ export function CitizenAssistantShell() {
               <span className="font-semibold text-foreground">Last Verified</span>{" "}
               dates — without searching confusing portals.
             </p>
+
+            {/* Role-Aware CTA: Landing Sign-In for Guests vs Quick Status for Logged-In */}
+            <div className="pt-2">
+              {!userEmail ? (
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setAuthOpen(true)}
+                    className="min-h-11 cursor-pointer rounded-xl bg-accent px-6 text-sm font-bold text-accent-foreground shadow-sm transition-colors hover:bg-accent-hover"
+                  >
+                    Sign In / Create Account to Ask AI
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSourcesOpen(true)}
+                    className="min-h-11 cursor-pointer rounded-xl border border-border-strong bg-surface px-5 text-sm font-semibold text-foreground transition-colors hover:bg-surface-muted"
+                  >
+                    Browse {activeSourceCount} Official Portals
+                  </button>
+                </div>
+              ) : isAdmin ? (
+                <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-border bg-surface/90 px-3.5 py-2 text-xs shadow-xs">
+                  <span className="text-muted-foreground">
+                    Admin session active (
+                    <strong className="font-semibold text-foreground">
+                      {userEmail}
+                    </strong>
+                    )
+                  </span>
+                  <Link
+                    href="/admin"
+                    className="rounded-lg bg-accent px-2.5 py-1 font-bold text-accent-foreground transition-colors hover:bg-accent-hover"
+                  >
+                    Open Admin Console
+                  </Link>
+                </div>
+              ) : null}
+            </div>
           </section>
 
-          {/* 4 Service Quick-Select Spotlight Cards */}
+          {/* 4 Department Cards (Click any department to view its services below) */}
           <ServiceCardsGrid
             selectedService={selectedService}
             onSelectService={setSelectedService}
+            isLoggedIn={Boolean(userEmail)}
+            onSelectSubService={(subQuery, cat) => {
+              setSelectedService(cat);
+              setQuery(subQuery);
+              executeQuery(subQuery, cat);
+            }}
+            onOpenAuth={() => setAuthOpen(true)}
           />
 
-          {/* Command Search Input + Live PII Guardrail + Sample Chips */}
-          <section aria-label="Ask GovGuide search">
-            <SmartSearchBar
-              query={query}
-              onQueryChange={setQuery}
-              selectedService={selectedService}
-              onSelectService={setSelectedService}
-              onSubmit={executeQuery}
-              isLoading={isLoading}
-            />
-          </section>
-
-          {/* Dynamic Results Area (Loader / Grounded Answer / Safe Fallback / Error) */}
-          <div ref={resultsRef} className="scroll-mt-24">
-            <AnimatePresence mode="wait">
-              {isLoading && <ColdStartLoader key="loader" />}
-
-              {!isLoading && apiError && (
-                <ApiErrorAlert
-                  key={`error-${queryRunId}-${apiError.status}`}
-                  status={apiError.status}
-                  message={apiError.message}
-                  retryAfterSeconds={apiError.retryAfterSeconds}
-                  onRetry={() => {
-                    if (lastSubmittedQuery) {
-                      executeQuery(
-                        lastSubmittedQuery,
-                        selectedService ?? undefined
-                      );
-                    }
-                  }}
+          {/* AI Query Bar & Results (Unlocked After User Login) */}
+          {userEmail && (
+            <>
+              <section aria-label="Ask GovGuide search">
+                <SmartSearchBar
+                  query={query}
+                  onQueryChange={setQuery}
+                  selectedService={selectedService}
+                  onSelectService={setSelectedService}
+                  onSubmit={executeQuery}
+                  isLoading={isLoading}
                 />
-              )}
+              </section>
 
-              {!isLoading && !apiError && answer && answer.found && (
-                <AnswerCard
-                  key={`answer-${queryRunId}`}
-                  response={answer}
-                  queryText={lastSubmittedQuery}
-                  onOpenReport={() => setReportOpen(true)}
-                />
-              )}
+              <div ref={resultsRef} className="scroll-mt-24">
+                <AnimatePresence mode="wait">
+                  {isLoading && <ColdStartLoader key="loader" />}
 
-              {!isLoading && !apiError && answer && !answer.found && (
-                <SafeFallbackCard
-                  key={`fallback-${queryRunId}`}
-                  response={answer}
-                  onTrySuggested={(prompt, cat) => {
-                    setSelectedService(cat);
-                    setQuery(prompt);
-                    executeQuery(prompt, cat);
-                  }}
-                />
-              )}
-            </AnimatePresence>
-          </div>
+                  {!isLoading && apiError && (
+                    <ApiErrorAlert
+                      key={`error-${queryRunId}-${apiError.status}`}
+                      status={apiError.status}
+                      message={apiError.message}
+                      retryAfterSeconds={apiError.retryAfterSeconds}
+                      onRetry={() => {
+                        if (lastSubmittedQuery) {
+                          executeQuery(
+                            lastSubmittedQuery,
+                            selectedService ?? undefined
+                          );
+                        }
+                      }}
+                    />
+                  )}
+
+                  {!isLoading && !apiError && answer && answer.found && (
+                    <AnswerCard
+                      key={`answer-${queryRunId}`}
+                      response={answer}
+                      queryText={lastSubmittedQuery}
+                      onOpenReport={() => setReportOpen(true)}
+                    />
+                  )}
+
+                  {!isLoading && !apiError && answer && !answer.found && (
+                    <SafeFallbackCard
+                      key={`fallback-${queryRunId}`}
+                      response={answer}
+                      onTrySuggested={(prompt, cat) => {
+                        setSelectedService(cat);
+                        setQuery(prompt);
+                        executeQuery(prompt, cat);
+                      }}
+                    />
+                  )}
+                </AnimatePresence>
+              </div>
+            </>
+          )}
 
           {/* Compact Trust Pillars Footer Note (shown before first search to avoid empty space) */}
           {!answer && !isLoading && !apiError && (
@@ -332,13 +432,27 @@ export function CitizenAssistantShell() {
               — Source-verified citizen guidance. Always confirm final fees on the
               linked official portal.
             </p>
-            <button
-              type="button"
-              onClick={() => setSourcesOpen(true)}
-              className="cursor-pointer font-semibold text-accent underline-offset-4 hover:underline"
-            >
-              View {sources.length} Official Sources
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-4">
+              <button
+                type="button"
+                onClick={() => setSourcesOpen(true)}
+                className="cursor-pointer font-semibold text-accent underline-offset-4 hover:underline"
+              >
+                View {sources.length} Official Sources
+              </button>
+              <Link
+                href="/login"
+                className="font-semibold text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              >
+                Citizen / Admin Login
+              </Link>
+              <Link
+                href="/admin"
+                className="font-semibold text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              >
+                Admin Console
+              </Link>
+            </div>
           </div>
         </footer>
 
@@ -358,8 +472,10 @@ export function CitizenAssistantShell() {
         <SearchHistoryDrawer
           open={historyOpen}
           onOpenChange={setHistoryOpen}
-          items={historyItems}
+          items={visibleHistoryItems}
           loading={historyLoading}
+          userEmail={userEmail}
+          onOpenAuth={() => setAuthOpen(true)}
           onSelectHistory={(item) => {
             setQuery(item.query_text);
             setLastSubmittedQuery(item.query_text);
@@ -372,6 +488,7 @@ export function CitizenAssistantShell() {
         <AuthModal open={authOpen} onOpenChange={setAuthOpen} />
 
         <DevStateSimulator scenario={scenario} onChangeScenario={setScenario} />
+        </div>
       </div>
     </MotionConfig>
   );

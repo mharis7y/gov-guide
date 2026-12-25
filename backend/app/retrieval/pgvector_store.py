@@ -31,6 +31,7 @@ async def embed_text(text: str, task_type: str = "RETRIEVAL_QUERY") -> Optional[
             "model": f"models/{settings.gemini_embedding_model}",
             "content": {"parts": [{"text": text}]},
             "taskType": task_type,
+            "outputDimensionality": 768,
         }
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:

@@ -1,128 +1,112 @@
-# GovGuide — Citizen Government Services Assistant (MVP)
+# GovGuide RAG — Citizen Government Services Assistant
 
-A zero-cost ($0/month), zero-login, source-verified web assistant helping Pakistani citizens complete essential government paperwork accurately on their first visit. Every answer is grounded strictly in active official government guides and includes step-by-step instructions, an interactive required-document checklist, clickable official portal citations, a visible **Last Verified** date, and one-click **Outdated Info Reporting**.
-
----
-
-## Core MVP Services
-
-| Service | Authority | MVP Jurisdiction | Covered Procedures |
-| :--- | :--- | :--- | :--- |
-| **CNIC Services** | NADRA | Federal (Nationwide) | Fresh CNIC (18+), Renewal, Modification / Reprint |
-| **Passport Services** | DGIP | Federal (Nationwide) | New Machine Readable Passport (MRP), Renewal, Normal vs. Urgent |
-| **Vehicle Registration** | Excise & Taxation | Punjab *(Single Primary MVP Jurisdiction)* | New Registration, Annual Token Tax Renewal, Ownership Transfer |
-| **Domicile Certificate** | DC Office / e-Khidmat | Punjab *(Single Primary MVP Jurisdiction)* | New Application Checklist, Office Flow, Duplicate / Update |
-
-> **Privacy & Trust Guarantees:** No user accounts or logins. Dual-layer client + server regex guardrails block 13-digit CNIC numbers, passport numbers, and OTPs before they ever reach an LLM, cache, or log. Out-of-scope queries return a safe fallback with direct official portal links instead of guessing.
+A zero-cost ($0/month), source-verified hybrid RAG web application helping Pakistani citizens complete essential government paperwork accurately on their first visit. Every answer is grounded strictly in active official government guides and includes step-by-step instructions, conditional document checklists (`Priority 1` + `OR Fallback`), clickable official portal citations, a visible **Last Verified** date, and one-click **Outdated Info Reporting**.
 
 ---
 
-## System Architecture
+## Core Services & Jurisdictions
 
-![GovGuide Minimal MVP High-Level System Architecture](./system%20design/high-level-system-architecture.png)
+| Department Slug | Service Domain | Authority | Jurisdiction | Official Portal |
+| :--- | :--- | :--- | :--- | :--- |
+| `nadra` | **CNIC & NICOP Services** | NADRA | Federal (Pakistan) | [nadra.gov.pk](https://www.nadra.gov.pk/identityDocument/cnic) |
+| `dgip_passport` | **Passport & Online Renewal** | DGIP | Federal (Pakistan) | [dgip.gov.pk](https://dgip.gov.pk/eServices/online-passport.php) |
+| `vehicle_traffic` | **Vehicle Registration & Token Tax** | KP Excise & Taxation | Khyber Pakhtunkhwa | [kpexcise.gov.pk](https://www.kpexcise.gov.pk/new/mvtax/) |
+| `domicile` | **Domicile & E-Domicile** | DC Office / KP CFC | Khyber Pakhtunkhwa | [pmru.kp.gov.pk](https://pmru.kp.gov.pk/e-domicile.php) |
 
-### Tech Stack ($0 Free-Tier)
+---
 
-| Layer | Technology | Hosting / Tier |
+## Architecture & $0 Free-Tier Stack
+
+| Layer | Technology | Responsibility |
 | :--- | :--- | :--- |
-| **Frontend UI** | Next.js (App Router), React, TypeScript, Tailwind CSS, Motion, Radix Dialog | Vercel (Hobby Free) |
-| **Backend API & RAG** | FastAPI (Python 3.11+), Pydantic v2, `slowapi`, Gemini 2.5 Flash + Groq Fallback | Render (Free Web Service, 512 MB RAM) |
-| **Embeddings** | Google `text-embedding-004` (768-dim API — zero local PyTorch RAM overhead) | Free API Tier |
-| **Vector Search** | Qdrant Cloud (`govguide_docs`, 768-dim Cosine, `is_active = true` filter) | Qdrant Cloud (1 GB Free) |
-| **Database & Cache** | Supabase PostgreSQL (`official_sources`, `query_cache`, `outdated_reports`, `ingestion_logs`) | Supabase (500 MB Free) |
-| **Automation** | Python (`httpx`, `BeautifulSoup4`, `pypdf`, SHA-256 diffing) + Daily Cron (`0 2 * * *` UTC) | GitHub Actions (Free) |
+| **Frontend UI** | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS, Motion, Radix Dialog | Public service showcase, unified Citizen/Admin login, ChatGPT-style history sidebar, interactive checklists, and Admin CMS (`/admin`). |
+| **Backend API** | FastAPI (Python 3.11+), Pydantic v2, `slowapi`, PyJWT | Citizen Q&A (`/api/query`), Search History (`/api/history`), Outdated Reports (`/api/report-outdated`), and RBAC Admin CMS (`/api/admin/*`). |
+| **Hybrid Retrieval** | Supabase `pgvector` (768-dim HNSW Cosine) + `rank-bm25` + RRF | Pre-filtered `status = 'active'` dense + lexical search fused via Reciprocal Rank Fusion. |
+| **Embeddings** | Google `gemini-embedding-001` (768-dim) → OpenRouter `text-embedding-3-small` fallback | Zero local ML RAM footprint (<150 MB total backend RAM). |
+| **LLM Router** | **Groq** (`openai/gpt-oss-120b`) → **Google Gemini** (`gemini-4-hydrogen`) → **OpenRouter** (`openrouter/free`) → **Direct Excerpts** | Automatic failover on HTTP 429, 5xx, timeout, or invalid JSON schema, logged to `llm_events`. |
+| **Database & Auth** | Supabase (PostgreSQL + `pgvector` + Auth) | Stores `departments`, `documents`, `document_chunks`, `query_cache`, `search_history`, `outdated_reports`, and `llm_events`. |
+| **Automation** | GitHub Actions (`.github/workflows/check_sources.yml`) | Daily cron (`0 2 * * *` UTC) SHA-256 drift detection on official URLs. |
 
 ---
 
-## Monorepo Folder Structure
+## Security, Privacy & Role Separation
+
+- **Dual-Layer PII Guardrail**: Client and server regex filters block 13-digit CNIC numbers, passport numbers, and OTP codes (`HTTP 400`) before reaching any LLM, cache, or log.
+- **Citizen Access**: Public visitors can browse all 4 departments and their sub-services without logging in. Signing in (Email/Password or **Google OAuth** via Supabase) unlocks the AI Query Bar and synced Search History.
+- **Admin Access (`/admin`)**: Protected by fixed Administrator credentials (`ADMIN_USERNAME` / `ADMIN_PASSWORD` in `backend/.env`, `POST /api/admin/login`) with **no Google OAuth** and **no public sign-up**. Standard citizen tokens receive `HTTP 403` on all `/api/admin/*` routes.
+
+---
+
+## Repository Structure
 
 ```text
 gov-guide/
-├── frontend/                  # Next.js + TypeScript + Tailwind CSS (Haris — Deployed on Vercel)
-├── backend/                   # FastAPI RAG API, PII middleware & cache (Qudrat — Deployed on Render)
-│   ├── app/                   # main.py, rag.py, guardrails.py, cache.py, schemas.py, config.py
-│   └── tests/                 # Pytest suite: PII blocks, citations & rate limits (Parkha)
-├── ingestion/                 # Scraper, HTML/PDF cleaner, SHA-256 diff & Qdrant upserter (Noor)
-├── data/verified_guides/      # Curated official Markdown fallback guides for bot-blocked portals (Noor)
-├── supabase/migrations/       # 001_init_schema.sql — 4 Postgres tables + indexes (Qudrat)
-├── .github/workflows/         # daily-check.yml — 02:00 UTC automated change detection (Noor)
-├── system design/             # High-level architecture & runtime workflow diagrams
-├── Agents.md                  # Full SRS technical specification & API contracts
-└── Team_Task.md               # 4-member 7-day execution playbook & RACI matrix
+├── backend/
+│   ├── app/
+│   │   ├── api/               # citizen.py, admin.py, health.py
+│   │   ├── core/              # config.py, auth.py, cache.py, guardrails.py, llm_router.py, schemas.py
+│   │   ├── db/                # schema.sql (7 Postgres + pgvector tables), supabase_client.py
+│   │   ├── ingestion/         # parser.py, chunker.py, sync_job.py
+│   │   ├── retrieval/         # pgvector_store.py, bm25_index.py, hybrid_retriever.py
+│   │   └── main.py            # FastAPI entrypoint, CORS & rate limiting
+│   ├── tests/                 # pytest suite (guardrails, LLM fallback, RBAC, supersession)
+│   ├── .env.example
+│   └── requirements.txt
+├── frontend/
+│   ├── src/app/               # / (Citizen Portal), /login, /admin
+│   ├── src/components/        # ChatSidebar, AnswerCard, ServiceCardsGrid, AuthModal, etc.
+│   └── src/lib/               # api.ts, supabase.ts, constants.ts, pii-guard.ts, types.ts
+├── data/verified_guides/      # Curated official Markdown guides (nadra, dgip_passport, vehicle_traffic, domicile)
+├── supabase/migrations/       # 001_init_schema.sql
+└── .github/workflows/         # check_sources.yml (daily SHA-256 check)
 ```
 
 ---
 
-## Team Ownership
+## Local Setup & Running
 
-| Member | Track & Responsibility | Primary Directories |
-| :--- | :--- | :--- |
-| **Qudrat Ullah** | Project Setup, GitHub Repo, API Config, Supabase DB, Qdrant DB, FastAPI Backend & RAG Engine | `/backend/app`, `/supabase/migrations` |
-| **Muhammad Noor Hassan** | Official URL/PDF Audit, Scraper, SHA-256 Diffing, Qdrant Indexing & GitHub Actions Cron | `/ingestion`, `/data/verified_guides`, `/.github/workflows` |
-| **Haris** | Mobile-First Next.js UI/UX, Client PII Guardrail, Checklists, Modals & Vercel Deployment | `/frontend` |
-| **Parkha Zeb** | API Contract Validation, 30-Query Golden QA Suite, `pytest` Guardrail Tests & Release | `/backend/tests`, QA & Docs |
+### 1. Clone & Configure Supabase
+1. Run [backend/app/db/schema.sql](backend/app/db/schema.sql) in your **Supabase SQL Editor** (enables `pgvector`, creates all 7 tables + `match_active_chunks` RPC, and seeds the 4 departments).
+2. In **Supabase Dashboard → Authentication → Providers**, enable **Email** and **Google** (add your Google OAuth Client ID/Secret and callback URL `https://<project-ref>.supabase.co/auth/v1/callback`).
 
----
+### 2. Backend Setup & Seed
 
-## Getting Started (Cloning & Local Setup)
-
-### 1. Clone the Repository
-
-```bash
-git clone https://github.com/mharis7y/gov-guide.git
-cd gov-guide
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\pip.exe install -r requirements.txt
+Copy-Item .env.example .env   # Fill in Supabase, Groq, Gemini, OpenRouter, and Admin credentials
+.\.venv\Scripts\python.exe -m app.ingestion.sync_job --seed-local
+.\.venv\Scripts\uvicorn.exe app.main:app --reload --port 8000
 ```
 
-### 2. Run the Frontend Locally (Works Standalone in Mock Mode)
+- Swagger UI: `http://127.0.0.1:8000/docs`
+- Health Check: `GET http://127.0.0.1:8000/api/health`
 
-```bash
+### 3. Frontend Setup
+
+```powershell
 cd frontend
 npm install
-cp .env.example .env.local
+# Create .env.local with NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+# NEXT_PUBLIC_API_MODE=live, NEXT_PUBLIC_API_URL=http://localhost:8000
 npm run dev
 ```
 
-Open **`http://localhost:3000`**. By default, `NEXT_PUBLIC_API_MODE=mock` runs SRS-compliant fixtures for all 4 services plus a bottom-right **QA Sim** toolbar to test cached hits, Render cold starts, safe fallbacks, and `HTTP 429` rate limits.
+- Citizen Portal: `http://localhost:3000`
+- Login Page: `http://localhost:3000/login`
+- Admin Console: `http://localhost:3000/admin`
 
-To connect the live FastAPI backend later, update `frontend/.env.local`:
+### 4. Automated QA Verification
 
-```env
-NEXT_PUBLIC_API_MODE=live
-NEXT_PUBLIC_API_URL=http://localhost:8000
+```powershell
+# Backend tests (LLM fallback, supersession, RBAC, PII & citation guardrails)
+cd backend
+.\.venv\Scripts\pytest.exe -v
+
+# Frontend tests, lint & production build
+cd ..\frontend
+npm test
+npm run lint
+npm run build
 ```
-
-### 3. Run Frontend Verification Checks
-
-```bash
-cd frontend
-npm test        # Client PII regex guardrail & SRS contract tests
-npm run lint    # ESLint + React checks
-npm run build   # Production build verification
-```
-
-### 4. Backend & Ingestion Setup *(Added in Tracks A & B)*
-
-- **Backend (`/backend`):** Python 3.11+, FastAPI, `uvicorn app.main:app --reload --port 8000`.
-- **Database (`/supabase/migrations`):** Run `001_init_schema.sql` in Supabase SQL Editor.
-- **Ingestion (`/ingestion`):** Run the CLI to clean, hash, chunk, and upsert active official guides into Qdrant `govguide_docs`.
-
----
-
-## Git & Collaboration Workflow
-
-1. Create a feature branch off `main` for your track:
-   ```bash
-   git checkout -b feat/frontend-search-ui
-   git checkout -b feat/backend-rag-api
-   git checkout -b feat/data-ingestion
-   git checkout -b feat/qa-guardrail-tests
-   ```
-2. Never commit `.env`, `.env.local`, or secret API keys.
-3. Open a Pull Request into `main` with at least 1 peer review and passing checks (`npm run build` / `pytest`). Never force-push to `main`.
-
----
-
-## Key Project Documents
-
-- [Agents.md](./Agents.md) — Complete Minimal MVP SRS, Schemas, Constraints & REST API Contracts
-- [Team_Task.md](./Team_Task.md) — 4-Member Day-by-Day Task Division, RACI Matrix & Handoff Checkpoints

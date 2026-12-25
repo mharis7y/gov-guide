@@ -43,6 +43,23 @@ def get_optional_user(
     token = credentials.credentials
     settings = get_settings()
 
+    # 1. Check dedicated Admin JWT first
+    try:
+        admin_payload = jwt.decode(
+            token,
+            settings.effective_admin_jwt_secret,
+            algorithms=["HS256"],
+            audience="govguide-admin",
+        )
+        if _extract_role(admin_payload) == "admin":
+            return AuthenticatedUser(
+                user_id=str(admin_payload.get("sub", "admin")),
+                email=admin_payload.get("email"),
+                role="admin",
+            )
+    except jwt.PyJWTError:
+        pass
+
     if settings.supabase_jwt_secret:
         try:
             payload = jwt.decode(
@@ -57,11 +74,7 @@ def get_optional_user(
                 role=str(_extract_role(payload)).lower(),
             )
         except jwt.PyJWTError as exc:
-            logger.warning("JWT validation failed: %s", exc)
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Invalid or expired authentication token.",
-            )
+            logger.debug("HS256 JWT decode failed, trying Supabase Auth API: %s", exc)
 
     # Fallback: verify token via Supabase Auth API when JWT secret is not set locally
     sb = get_supabase_client()
