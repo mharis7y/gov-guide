@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   ArrowClockwise,
@@ -63,15 +63,39 @@ const DEPARTMENTS: { slug: DepartmentSlug; label: string; defaultUrl: string }[]
 
 type AdminSection = "overview" | "departments" | "triage";
 
+const adminStorageListeners = new Set<() => void>();
+function subscribeAdminStorage(cb: () => void) {
+  adminStorageListeners.add(cb);
+  return () => {
+    adminStorageListeners.delete(cb);
+  };
+}
+function notifyAdminStorage() {
+  adminStorageListeners.forEach((cb) => cb());
+}
+function getStoredAdminToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return sessionStorage.getItem("govguide-admin-token");
+}
+function getStoredAdminEmail(): string | null {
+  if (typeof window === "undefined") return null;
+  return sessionStorage.getItem("govguide-admin-email");
+}
+function getServerNull(): null {
+  return null;
+}
+
 export default function AdminConsolePage() {
-  const [accessToken, setAccessToken] = useState<string | null>(() => {
-    if (typeof window === "undefined") return null;
-    return sessionStorage.getItem("govguide-admin-token");
-  });
-  const [userEmail, setUserEmail] = useState<string | null>(() => {
-    if (typeof window === "undefined") return null;
-    return sessionStorage.getItem("govguide-admin-email");
-  });
+  const accessToken = useSyncExternalStore(
+    subscribeAdminStorage,
+    getStoredAdminToken,
+    getServerNull
+  );
+  const userEmail = useSyncExternalStore(
+    subscribeAdminStorage,
+    getStoredAdminEmail,
+    getServerNull
+  );
   const [adminUserInput, setAdminUserInput] = useState("");
   const [adminPassInput, setAdminPassInput] = useState("");
   const [loginLoading, setLoginLoading] = useState(false);
@@ -115,8 +139,7 @@ export default function AdminConsolePage() {
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
         sessionStorage.removeItem("govguide-admin-token");
         sessionStorage.removeItem("govguide-admin-email");
-        setAccessToken(null);
-        setUserEmail(null);
+        notifyAdminStorage();
       }
       setError(err instanceof ApiError ? err.message : "Failed to load admin data.");
     } finally {
@@ -144,8 +167,7 @@ export default function AdminConsolePage() {
         if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
           sessionStorage.removeItem("govguide-admin-token");
           sessionStorage.removeItem("govguide-admin-email");
-          setAccessToken(null);
-          setUserEmail(null);
+          notifyAdminStorage();
         }
         setError(err instanceof ApiError ? err.message : "Failed to load admin data.");
       });
@@ -243,8 +265,7 @@ export default function AdminConsolePage() {
   const handleSignOut = () => {
     sessionStorage.removeItem("govguide-admin-token");
     sessionStorage.removeItem("govguide-admin-email");
-    setAccessToken(null);
-    setUserEmail(null);
+    notifyAdminStorage();
   };
 
   const handleAdminLogin = async (e: React.FormEvent) => {
@@ -255,8 +276,7 @@ export default function AdminConsolePage() {
       const res = await adminLogin(adminUserInput.trim(), adminPassInput);
       sessionStorage.setItem("govguide-admin-token", res.access_token);
       sessionStorage.setItem("govguide-admin-email", res.email);
-      setAccessToken(res.access_token);
-      setUserEmail(res.email);
+      notifyAdminStorage();
       setAdminPassInput("");
     } catch (err: unknown) {
       setLoginError(err instanceof Error ? err.message : "Invalid admin credentials.");
