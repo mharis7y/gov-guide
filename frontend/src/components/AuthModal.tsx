@@ -1,15 +1,18 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   EnvelopeSimple,
   GoogleLogo,
   LockKey,
   ShieldCheck,
+  UserCircle,
   WarningCircle,
   X,
 } from "@phosphor-icons/react";
+import { adminLogin } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 
 interface AuthModalProps {
@@ -25,6 +28,8 @@ export function AuthModal({
   onSuccess,
   redirectPath = "/",
 }: AuthModalProps) {
+  const router = useRouter();
+  const [portalRole, setPortalRole] = useState<"citizen" | "admin">("citizen");
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -56,15 +61,25 @@ export function AuthModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!supabase) {
-      setError("Supabase client is not configured.");
-      return;
-    }
     setError(null);
     setNotice(null);
     setLoading(true);
 
     try {
+      if (portalRole === "admin") {
+        const res = await adminLogin(email.trim(), password);
+        sessionStorage.setItem("govguide-admin-token", res.access_token);
+        sessionStorage.setItem("govguide-admin-email", res.email);
+        onOpenChange(false);
+        router.push("/admin");
+        return;
+      }
+
+      if (!supabase) {
+        setError("Supabase client is not configured.");
+        return;
+      }
+
       if (mode === "signin") {
         const { error: err } = await supabase.auth.signInWithPassword({
           email: email.trim(),
@@ -109,10 +124,16 @@ export function AuthModal({
               </span>
               <div>
                 <Dialog.Title className="font-display text-lg font-extrabold text-foreground">
-                  {mode === "signin" ? "Sign in to GovGuide" : "Create Citizen Account"}
+                  {portalRole === "admin"
+                    ? "Admin Console Sign In"
+                    : mode === "signin"
+                      ? "Citizen Sign In"
+                      : "Create Citizen Account"}
                 </Dialog.Title>
                 <Dialog.Description className="text-xs text-muted-foreground">
-                  Save your document checklists and revisit search history anytime.
+                  {portalRole === "admin"
+                    ? "Fixed administrator credentials required."
+                    : "Unlock AI search, document checklists & saved history."}
                 </Dialog.Description>
               </div>
             </div>
@@ -127,57 +148,98 @@ export function AuthModal({
             </Dialog.Close>
           </div>
 
-          <div className="mt-5 space-y-4">
+          {/* Single Unified Toggle: Citizen Login vs Admin Login */}
+          <div className="mt-4 grid grid-cols-2 gap-1.5 rounded-xl bg-surface-muted p-1">
             <button
               type="button"
-              onClick={handleGoogleLogin}
-              disabled={loading}
-              className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-border-strong bg-surface px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-surface-muted disabled:opacity-60"
+              onClick={() => {
+                setPortalRole("citizen");
+                setError(null);
+                setNotice(null);
+              }}
+              className={`flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors ${
+                portalRole === "citizen"
+                  ? "bg-surface text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
             >
-              <GoogleLogo size={18} weight="bold" className="text-accent" aria-hidden="true" />
-              <span>Continue with Google</span>
+              <UserCircle size={15} weight="duotone" />
+              <span>Citizen Login</span>
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPortalRole("admin");
+                setMode("signin");
+                setError(null);
+                setNotice(null);
+              }}
+              className={`flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors ${
+                portalRole === "admin"
+                  ? "bg-surface text-accent shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <ShieldCheck size={15} weight="fill" />
+              <span>Admin Login</span>
+            </button>
+          </div>
 
-            <div className="relative flex items-center py-1">
-              <div className="grow border-t border-border" />
-              <span className="mx-3 shrink text-xs font-medium text-muted-foreground uppercase">
-                or with email
-              </span>
-              <div className="grow border-t border-border" />
-            </div>
+          <div className="mt-4 space-y-4">
+            {portalRole === "citizen" && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleGoogleLogin}
+                  disabled={loading}
+                  className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-border-strong bg-background px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-surface-muted disabled:opacity-60"
+                >
+                  <GoogleLogo size={18} weight="bold" className="text-accent" aria-hidden="true" />
+                  <span>Continue with Google</span>
+                </button>
 
-            <div className="grid grid-cols-2 rounded-xl bg-surface-muted p-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("signin");
-                  setError(null);
-                  setNotice(null);
-                }}
-                className={`min-h-9 cursor-pointer rounded-lg text-xs font-bold transition-colors ${
-                  mode === "signin"
-                    ? "bg-surface text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                Sign In
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("signup");
-                  setError(null);
-                  setNotice(null);
-                }}
-                className={`min-h-9 cursor-pointer rounded-lg text-xs font-bold transition-colors ${
-                  mode === "signup"
-                    ? "bg-surface text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                Create Account
-              </button>
-            </div>
+                <div className="relative flex items-center py-1">
+                  <div className="grow border-t border-border" />
+                  <span className="mx-3 shrink text-xs font-medium text-muted-foreground uppercase">
+                    or with email
+                  </span>
+                  <div className="grow border-t border-border" />
+                </div>
+
+                <div className="grid grid-cols-2 rounded-xl bg-surface-muted p-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("signin");
+                      setError(null);
+                      setNotice(null);
+                    }}
+                    className={`min-h-9 cursor-pointer rounded-lg text-xs font-bold transition-colors ${
+                      mode === "signin"
+                        ? "bg-surface text-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    Sign In
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("signup");
+                      setError(null);
+                      setNotice(null);
+                    }}
+                    className={`min-h-9 cursor-pointer rounded-lg text-xs font-bold transition-colors ${
+                      mode === "signup"
+                        ? "bg-surface text-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    Create Account
+                  </button>
+                </div>
+              </>
+            )}
 
             <form onSubmit={handleSubmit} className="space-y-3.5">
               <div>
@@ -185,7 +247,7 @@ export function AuthModal({
                   htmlFor="auth-email"
                   className="mb-1 block text-xs font-semibold text-foreground"
                 >
-                  Email Address
+                  {portalRole === "admin" ? "Admin Username" : "Email Address"}
                 </label>
                 <div className="relative">
                   <EnvelopeSimple
@@ -195,11 +257,13 @@ export function AuthModal({
                   />
                   <input
                     id="auth-email"
-                    type="email"
+                    type={portalRole === "admin" ? "text" : "email"}
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="citizen@example.com"
+                    placeholder={
+                      portalRole === "admin" ? "admin" : "citizen@example.com"
+                    }
                     className="min-h-11 w-full rounded-xl border border-border bg-background pr-3 pl-9 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none"
                   />
                 </div>
@@ -222,10 +286,14 @@ export function AuthModal({
                     id="auth-password"
                     type="password"
                     required
-                    minLength={6}
+                    minLength={portalRole === "admin" ? 4 : 6}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Minimum 6 characters"
+                    placeholder={
+                      portalRole === "admin"
+                        ? "Enter admin password"
+                        : "Minimum 6 characters"
+                    }
                     className="min-h-11 w-full rounded-xl border border-border bg-background pr-3 pl-9 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none"
                   />
                 </div>
@@ -254,9 +322,11 @@ export function AuthModal({
               >
                 {loading
                   ? "Please wait..."
-                  : mode === "signin"
-                    ? "Sign In"
-                    : "Create Free Account"}
+                  : portalRole === "admin"
+                    ? "Sign In to Admin Console"
+                    : mode === "signin"
+                      ? "Sign In"
+                      : "Create Free Account"}
               </button>
             </form>
           </div>

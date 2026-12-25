@@ -308,11 +308,17 @@ export function CitizenAssistantShell() {
             </div>
           </section>
 
-          {/* 4 Service Cards (Showcase for Guests, Interactive Filter for Logged-In Users) */}
+          {/* 4 Department Cards (Click any department to view its services below) */}
           <ServiceCardsGrid
             selectedService={selectedService}
             onSelectService={setSelectedService}
-            showcaseOnly={!userEmail}
+            isLoggedIn={Boolean(userEmail)}
+            onSelectSubService={(subQuery, cat) => {
+              setSelectedService(cat);
+              setQuery(subQuery);
+              executeQuery(subQuery, cat);
+            }}
+            onOpenAuth={() => setAuthOpen(true)}
           />
 
           {/* AI Query Bar & Results (Unlocked After User Login) */}

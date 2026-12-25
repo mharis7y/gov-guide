@@ -253,14 +253,12 @@ export default function LoginPage() {
                   />
                   <input
                     id="login-email"
-                    type="email"
+                    type={portalRole === "admin" ? "text" : "email"}
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder={
-                      portalRole === "admin"
-                        ? "admin@govguide.pk"
-                        : "citizen@example.com"
+                      portalRole === "admin" ? "admin" : "citizen@example.com"
                     }
                     className="min-h-11 w-full rounded-xl border border-border bg-background pr-3 pl-9 text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none"
                   />
@@ -283,7 +281,7 @@ export default function LoginPage() {
                     id="login-password"
                     type="password"
                     required
-                    minLength={6}
+                    minLength={portalRole === "admin" ? 4 : 6}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Minimum 6 characters"

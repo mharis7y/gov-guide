@@ -92,8 +92,8 @@ class Settings(BaseSettings):
     openrouter_timeout_seconds: float = 15.0
 
     # Admin Fixed Credentials (No OAuth / No Public Sign-Up)
-    admin_username: str = "admin@govguide.pk"
-    admin_password: str = "GovGuide@Admin2026!"
+    admin_username: str = "admin"
+    admin_password: str = "admin"
     admin_jwt_secret: str = ""
 
     # Rate Limiting & Cache

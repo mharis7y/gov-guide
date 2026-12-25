@@ -469,7 +469,7 @@ export default function AdminConsolePage() {
                     required
                     value={adminUserInput}
                     onChange={(e) => setAdminUserInput(e.target.value)}
-                    placeholder="admin@govguide.pk"
+                    placeholder="admin"
                     className="min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"
                   />
                 </div>
