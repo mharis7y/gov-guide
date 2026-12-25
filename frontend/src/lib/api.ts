@@ -1,9 +1,13 @@
 import { MOCK_OFFICIAL_SOURCES, OUT_OF_SCOPE_FALLBACK, matchMockGuide } from "./mock-data";
 import { scanForPII } from "./pii-guard";
 import type {
+  AdminDocRecord,
+  AdminReportRecord,
   AskRequest,
   AskResponse,
+  DepartmentSlug,
   HealthResponse,
+  HistoryResponse,
   ReportRequest,
   ReportResponse,
   SimulatedApiScenario,
@@ -53,7 +57,8 @@ function normalizeQueryKey(query: string, category?: string): string {
 
 export async function askGovGuide(
   payload: AskRequest,
-  scenario: SimulatedApiScenario = "auto"
+  scenario: SimulatedApiScenario = "auto",
+  accessToken?: string
 ): Promise<AskResponse> {
   // Always enforce client PII guardrail before any network call
   const pii = scanForPII(payload.query);
@@ -62,9 +67,14 @@ export async function askGovGuide(
   }
 
   if (getApiMode() === "live") {
-    const res = await fetch(`${getApiBaseUrl()}/api/ask`, {
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (accessToken) {
+      headers.Authorization = `Bearer ${accessToken}`;
+    }
+
+    const res = await fetch(`${getApiBaseUrl()}/api/query`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify(payload),
     });
 
@@ -190,7 +200,7 @@ export async function checkApiHealth(): Promise<HealthResponse> {
       cache: "no-store",
     });
     if (!res.ok) {
-      return { status: "degraded", supabase: "down", qdrant: "down", active_sources: 0 };
+      return { status: "degraded", supabase: "down", pgvector: "down", active_sources: 0 };
     }
     return (await res.json()) as HealthResponse;
   }
@@ -198,7 +208,97 @@ export async function checkApiHealth(): Promise<HealthResponse> {
   return {
     status: "ok",
     supabase: "up",
-    qdrant: "up",
+    pgvector: "up",
     active_sources: MOCK_OFFICIAL_SOURCES.filter((s) => s.status === "active").length,
   };
+}
+
+export async function fetchSearchHistory(
+  sessionId?: string,
+  accessToken?: string
+): Promise<HistoryResponse> {
+  if (getApiMode() !== "live" || (!sessionId && !accessToken)) {
+    return { items: [], total: 0 };
+  }
+  const params = new URLSearchParams({ limit: "25" });
+  if (sessionId && !accessToken) {
+    params.set("session_id", sessionId);
+  }
+  const headers: Record<string, string> = {};
+  if (accessToken) {
+    headers.Authorization = `Bearer ${accessToken}`;
+  }
+  const res = await fetch(`${getApiBaseUrl()}/api/history?${params.toString()}`, {
+    headers,
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    return { items: [], total: 0 };
+  }
+  return (await res.json()) as HistoryResponse;
+}
+
+export async function adminListDocs(
+  dept: DepartmentSlug,
+  accessToken: string
+): Promise<{ department: DepartmentSlug; documents: AdminDocRecord[] }> {
+  const res = await fetch(`${getApiBaseUrl()}/api/admin/departments/${dept}/docs`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, body.detail || "Admin access required.");
+  }
+  return res.json();
+}
+
+export async function adminUploadDoc(
+  dept: DepartmentSlug,
+  formData: FormData,
+  accessToken: string
+): Promise<{ status: string; version: number; chunks_created: number }> {
+  const res = await fetch(`${getApiBaseUrl()}/api/admin/departments/${dept}/upload`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}` },
+    body: formData,
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, body.detail || "Upload failed.");
+  }
+  return res.json();
+}
+
+export async function adminListReports(
+  accessToken: string
+): Promise<{ reports: AdminReportRecord[] }> {
+  const res = await fetch(`${getApiBaseUrl()}/api/admin/reports`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, body.detail || "Could not load reports.");
+  }
+  return res.json();
+}
+
+export async function adminUpdateReport(
+  reportId: string,
+  status: "open" | "resolved" | "dismissed",
+  accessToken: string
+): Promise<void> {
+  const res = await fetch(`${getApiBaseUrl()}/api/admin/reports/${reportId}`, {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ status }),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, body.detail || "Could not update report.");
+  }
 }
