@@ -115,9 +115,9 @@ export function CitizenAssistantShell() {
   }, []);
 
   useEffect(() => {
-    if (!sessionId && !accessToken) return;
+    if (!accessToken) return;
     let active = true;
-    fetchSearchHistory(sessionId, accessToken)
+    fetchSearchHistory(undefined, accessToken)
       .then((res) => {
         if (active) setHistoryItems(res.items);
       })
@@ -125,7 +125,7 @@ export function CitizenAssistantShell() {
     return () => {
       active = false;
     };
-  }, [sessionId, accessToken]);
+  }, [accessToken]);
 
   const executeQuery = async (
     queryText: string,
@@ -148,9 +148,11 @@ export function CitizenAssistantShell() {
       setAnswer(res);
       setActiveHistoryId(null);
       setQueryRunId((n) => n + 1);
-      fetchSearchHistory(sessionId, accessToken)
-        .then((hist) => setHistoryItems(hist.items))
-        .catch(() => {});
+      if (accessToken) {
+        fetchSearchHistory(undefined, accessToken)
+          .then((hist) => setHistoryItems(hist.items))
+          .catch(() => {});
+      }
       window.setTimeout(() => {
         resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       }, 80);
@@ -198,9 +200,16 @@ export function CitizenAssistantShell() {
     if (supabase) {
       await supabase.auth.signOut();
     }
+    setAccessToken(undefined);
+    setUserEmail(null);
+    setIsAdmin(false);
+    setHistoryItems([]);
+    setActiveHistoryId(null);
+    handleResetHome();
   };
 
   const activeSourceCount = sources.filter((s) => s.status === "active").length;
+  const visibleHistoryItems = accessToken ? historyItems : [];
 
   return (
     <MotionConfig reducedMotion="user">
@@ -210,7 +219,7 @@ export function CitizenAssistantShell() {
           openMobile={sidebarMobileOpen}
           onCloseMobile={() => setSidebarMobileOpen(false)}
           onToggleDesktop={() => setSidebarDesktopOpen((v) => !v)}
-          historyItems={historyItems}
+          historyItems={visibleHistoryItems}
           historyLoading={historyLoading}
           activeHistoryId={activeHistoryId}
           onNewChat={handleResetHome}
@@ -477,7 +486,7 @@ export function CitizenAssistantShell() {
         <SearchHistoryDrawer
           open={historyOpen}
           onOpenChange={setHistoryOpen}
-          items={historyItems}
+          items={visibleHistoryItems}
           loading={historyLoading}
           userEmail={userEmail}
           onOpenAuth={() => setAuthOpen(true)}

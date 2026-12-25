@@ -5,9 +5,11 @@ import Link from "next/link";
 import {
   ChatCircleText,
   GearSix,
+  LockSimple,
   MagnifyingGlass,
   Plus,
   ShieldCheck,
+  SidebarSimple,
   SignIn,
   SignOut,
   UserCircle,
@@ -89,11 +91,11 @@ export function ChatSidebar({
           <button
             type="button"
             onClick={onToggleDesktop}
-            aria-label="Collapse sidebar"
-            title="Hide taskbar"
-            className="hidden h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface-muted hover:text-foreground lg:inline-flex"
+            aria-label="Collapse taskbar"
+            title="Collapse taskbar"
+            className="hidden h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground lg:inline-flex"
           >
-            <X size={16} weight="bold" />
+            <SidebarSimple size={17} weight="duotone" />
           </button>
         </div>
 
@@ -127,72 +129,99 @@ export function ChatSidebar({
         </div>
       </div>
 
-      {/* Scrollable History List */}
+      {/* Scrollable History List (Only visible when signed in) */}
       <div className="flex-1 space-y-1.5 overflow-y-auto p-3">
-        <div className="flex items-center justify-between px-1.5 pb-1">
-          <span className="font-mono text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
-            {userEmail ? "Saved History" : "Session History"}
-          </span>
-          <span className="font-mono text-[10px] text-muted-foreground">
-            {filteredItems.length}
-          </span>
-        </div>
-
-        {historyLoading ? (
-          <div className="space-y-2">
-            {[1, 2, 3].map((i) => (
-              <div
-                key={i}
-                className="h-14 animate-pulse rounded-xl bg-surface-muted/70"
-              />
-            ))}
-          </div>
-        ) : filteredItems.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border p-4 text-center">
-            <ChatCircleText
+        {!userEmail ? (
+          <div className="mt-2 rounded-2xl border border-dashed border-border bg-background/60 p-4 text-center">
+            <LockSimple
               size={24}
-              className="mx-auto mb-1.5 text-muted-foreground"
+              weight="duotone"
+              className="mx-auto mb-2 text-accent"
               aria-hidden="true"
             />
-            <p className="text-xs font-semibold text-foreground">
-              {filterText ? "No matching queries" : "No history yet"}
+            <p className="text-xs font-bold text-foreground">
+              History Locked in Guest Mode
             </p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
-              {userEmail
-                ? "Your verified answers will appear here."
-                : "Ask any question freely — sign in to sync across devices."}
+            <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+              You can ask any government procedure question freely. Sign in to save and search your history.
             </p>
+            <button
+              type="button"
+              onClick={() => {
+                onOpenAuth();
+                onCloseMobile();
+              }}
+              className="mt-3 min-h-9 w-full cursor-pointer rounded-xl bg-accent px-3 text-xs font-bold text-accent-foreground hover:bg-accent-hover"
+            >
+              Sign In to Unlock
+            </button>
           </div>
         ) : (
-          filteredItems.map((item) => {
-            const isActive = activeHistoryId === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  onSelectHistory(item);
-                  onCloseMobile();
-                }}
-                className={cn(
-                  "group w-full cursor-pointer rounded-xl border px-3 py-2.5 text-left transition-colors",
-                  isActive
-                    ? "border-accent/50 bg-accent-soft/65 text-foreground"
-                    : "border-transparent bg-transparent hover:border-border hover:bg-surface-muted/60"
-                )}
-              >
-                <p className="line-clamp-2 text-xs leading-snug font-semibold text-foreground group-hover:text-accent">
-                  {item.query_text}
+          <>
+            <div className="flex items-center justify-between px-1.5 pb-1">
+              <span className="font-mono text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
+                Saved History
+              </span>
+              <span className="font-mono text-[10px] text-muted-foreground">
+                {filteredItems.length}
+              </span>
+            </div>
+
+            {historyLoading ? (
+              <div className="space-y-2">
+                {[1, 2, 3].map((i) => (
+                  <div
+                    key={i}
+                    className="h-14 animate-pulse rounded-xl bg-surface-muted/70"
+                  />
+                ))}
+              </div>
+            ) : filteredItems.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border p-4 text-center">
+                <ChatCircleText
+                  size={24}
+                  className="mx-auto mb-1.5 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <p className="text-xs font-semibold text-foreground">
+                  {filterText ? "No matching queries" : "No history yet"}
                 </p>
-                <div className="mt-1.5 flex items-center justify-between gap-2 font-mono text-[10px] text-muted-foreground">
-                  <span className="rounded bg-surface-muted px-1.5 py-0.5 font-bold text-accent uppercase">
-                    {item.department_slug || "general"}
-                  </span>
-                  <span>{formatVerifiedDate(item.created_at.slice(0, 10))}</span>
-                </div>
-              </button>
-            );
-          })
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  Your verified answers will appear here.
+                </p>
+              </div>
+            ) : (
+              filteredItems.map((item) => {
+                const isActive = activeHistoryId === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectHistory(item);
+                      onCloseMobile();
+                    }}
+                    className={cn(
+                      "group w-full cursor-pointer rounded-xl border px-3 py-2.5 text-left transition-colors",
+                      isActive
+                        ? "border-accent/50 bg-accent-soft/65 text-foreground"
+                        : "border-transparent bg-transparent hover:border-border hover:bg-surface-muted/60"
+                    )}
+                  >
+                    <p className="line-clamp-2 text-xs leading-snug font-semibold text-foreground group-hover:text-accent">
+                      {item.query_text}
+                    </p>
+                    <div className="mt-1.5 flex items-center justify-between gap-2 font-mono text-[10px] text-muted-foreground">
+                      <span className="rounded bg-surface-muted px-1.5 py-0.5 font-bold text-accent uppercase">
+                        {item.department_slug || "general"}
+                      </span>
+                      <span>{formatVerifiedDate(item.created_at.slice(0, 10))}</span>
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </>
         )}
       </div>
 
@@ -263,10 +292,16 @@ export function ChatSidebar({
 
   return (
     <>
-      {/* Desktop Collapsible Sidebar */}
-      {openDesktop && (
-        <aside className="no-print hidden shrink-0 lg:block">{sidebarContent}</aside>
-      )}
+      {/* Desktop Smooth Collapsible Sidebar */}
+      <aside
+        aria-hidden={!openDesktop}
+        className={cn(
+          "no-print hidden shrink-0 overflow-hidden transition-all duration-200 ease-out lg:block",
+          openDesktop ? "w-72 opacity-100" : "w-0 opacity-0"
+        )}
+      >
+        {sidebarContent}
+      </aside>
 
       {/* Mobile Slide-Over Sidebar */}
       {openMobile && (
