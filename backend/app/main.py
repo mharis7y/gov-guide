@@ -48,3 +48,8 @@ app.include_router(health.router)
 app.include_router(citizen.router)
 app.include_router(admin.login_router)
 app.include_router(admin.router)
+
+
+@app.api_route("/", methods=["GET", "HEAD"], tags=["health"])
+async def root_status() -> dict:
+    return {"service": "GovGuide RAG API", "status": "ok", "health": "/api/health"}

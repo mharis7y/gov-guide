@@ -9,7 +9,7 @@ from app.db.supabase_client import get_supabase_client
 router = APIRouter(prefix="/api", tags=["health"])
 
 
-@router.get("/health", response_model=HealthResponse)
+@router.api_route("/health", methods=["GET", "HEAD"], response_model=HealthResponse)
 async def health_check() -> HealthResponse:
     settings = get_settings()
     sb_status = "down"
