@@ -8,6 +8,7 @@ import {
   Moon,
   SidebarSimple,
   ShieldCheck,
+  SignIn,
   Sun,
 } from "@phosphor-icons/react";
 import { getApiMode } from "@/lib/api";
@@ -17,6 +18,8 @@ interface HeaderProps {
   onOpenSources: () => void;
   sidebarOpen: boolean;
   onToggleSidebar: () => void;
+  isLoggedIn: boolean;
+  onOpenAuth: () => void;
   isAdmin: boolean;
   onResetHome: () => void;
 }
@@ -44,6 +47,8 @@ export function Header({
   onOpenSources,
   sidebarOpen,
   onToggleSidebar,
+  isLoggedIn,
+  onOpenAuth,
   isAdmin,
   onResetHome,
 }: HeaderProps) {
@@ -69,16 +74,18 @@ export function Header({
     <header className="no-print sticky top-0 z-40 border-b border-border bg-surface/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-2 px-3 sm:px-6">
         <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={onToggleSidebar}
-            aria-label={sidebarOpen ? "Close sidebar" : "Open sidebar"}
-            aria-pressed={sidebarOpen}
-            title={sidebarOpen ? "Hide taskbar" : "Show taskbar"}
-            className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors hover:border-border-strong hover:bg-surface-muted"
-          >
-            <SidebarSimple size={19} weight={sidebarOpen ? "fill" : "bold"} aria-hidden="true" />
-          </button>
+          {isLoggedIn && (
+            <button
+              type="button"
+              onClick={onToggleSidebar}
+              aria-label={sidebarOpen ? "Close sidebar" : "Open sidebar"}
+              aria-pressed={sidebarOpen}
+              title={sidebarOpen ? "Hide taskbar" : "Show taskbar"}
+              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors hover:border-border-strong hover:bg-surface-muted"
+            >
+              <SidebarSimple size={19} weight={sidebarOpen ? "fill" : "bold"} aria-hidden="true" />
+            </button>
+          )}
           <button
             type="button"
             onClick={onResetHome}
@@ -136,6 +143,17 @@ export function Header({
               <GearSix size={16} weight="bold" aria-hidden="true" />
               <span className="hidden sm:inline">Admin</span>
             </Link>
+          )}
+
+          {!isLoggedIn && (
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-accent px-3 py-2 text-xs font-bold text-accent-foreground transition-colors hover:bg-accent-hover sm:px-3.5 sm:text-sm"
+            >
+              <SignIn size={16} weight="bold" aria-hidden="true" />
+              <span>Sign In</span>
+            </button>
           )}
 
           <button

@@ -214,28 +214,30 @@ export function CitizenAssistantShell() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="flex h-screen overflow-hidden bg-background">
-        <ChatSidebar
-          openDesktop={sidebarDesktopOpen}
-          openMobile={sidebarMobileOpen}
-          onCloseMobile={() => setSidebarMobileOpen(false)}
-          onToggleDesktop={() => setSidebarDesktopOpen((v) => !v)}
-          historyItems={visibleHistoryItems}
-          historyLoading={historyLoading}
-          activeHistoryId={activeHistoryId}
-          onNewChat={handleResetHome}
-          onSelectHistory={(item) => {
-            setQuery(item.query_text);
-            setLastSubmittedQuery(item.query_text);
-            setAnswer(item.response_json);
-            setActiveHistoryId(item.id);
-            setApiError(null);
-            setQueryRunId((n) => n + 1);
-          }}
-          userEmail={userEmail}
-          isAdmin={isAdmin}
-          onOpenAuth={() => setAuthOpen(true)}
-          onSignOut={handleSignOut}
-        />
+        {Boolean(userEmail) && (
+          <ChatSidebar
+            openDesktop={sidebarDesktopOpen}
+            openMobile={sidebarMobileOpen}
+            onCloseMobile={() => setSidebarMobileOpen(false)}
+            onToggleDesktop={() => setSidebarDesktopOpen((v) => !v)}
+            historyItems={visibleHistoryItems}
+            historyLoading={historyLoading}
+            activeHistoryId={activeHistoryId}
+            onNewChat={handleResetHome}
+            onSelectHistory={(item) => {
+              setQuery(item.query_text);
+              setLastSubmittedQuery(item.query_text);
+              setAnswer(item.response_json);
+              setActiveHistoryId(item.id);
+              setApiError(null);
+              setQueryRunId((n) => n + 1);
+            }}
+            userEmail={userEmail}
+            isAdmin={isAdmin}
+            onOpenAuth={() => setAuthOpen(true)}
+            onSignOut={handleSignOut}
+          />
+        )}
 
         <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
           <Header
@@ -249,6 +251,8 @@ export function CitizenAssistantShell() {
                 setSidebarMobileOpen((v) => !v);
               }
             }}
+            isLoggedIn={Boolean(userEmail)}
+            onOpenAuth={() => setAuthOpen(true)}
             isAdmin={isAdmin}
             onResetHome={handleResetHome}
           />
