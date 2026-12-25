@@ -669,7 +669,7 @@ export default function AdminConsolePage() {
                       <div className="flex flex-col justify-between rounded-2xl border border-border bg-surface p-4">
                         <div className="flex items-center justify-between">
                           <span className="font-mono text-[11px] font-bold text-muted-foreground uppercase">
-                            Render Frontend Deploy
+                            Render Deploy
                           </span>
                           <span
                             className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
@@ -689,7 +689,7 @@ export default function AdminConsolePage() {
                         >
                           {deployingVercel
                             ? "Triggering Render..."
-                            : "Update / Redeploy Render"}
+                            : "Update Render Deploy"}
                         </button>
                       </div>
                     </div>
