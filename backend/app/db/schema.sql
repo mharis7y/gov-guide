@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS documents (
     review_after DATE,
     last_verified_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     last_checked_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    live_hash TEXT,  -- hash of the live official page (see migration 002)
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

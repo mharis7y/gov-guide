@@ -83,12 +83,17 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_model: str = "gemini-4-hydrogen"
     gemini_use_interactions: bool = True
+    # Team default. gemini-embedding-2 also works (code handles both). Re-seed after changing:
+    # vectors from different models cannot be compared.
     gemini_embedding_model: str = "gemini-embedding-001"
     gemini_timeout_seconds: float = 15.0
 
     openrouter_api_key: str = ""
     openrouter_model: str = "openrouter/free"
     openrouter_embedding_model: str = "openai/text-embedding-3-small"
+    # Vectors from different models cannot be compared. Keep False unless every chunk and query
+    # uses the same fallback model.
+    openrouter_embedding_fallback: bool = False
     openrouter_timeout_seconds: float = 15.0
 
     # Admin Fixed Credentials (No OAuth / No Public Sign-Up)

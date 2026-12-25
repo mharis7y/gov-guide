@@ -12,11 +12,43 @@ from app.ingestion.chunker import GuideChunk
 logger = logging.getLogger(__name__)
 
 
-async def embed_text(text: str, task_type: str = "RETRIEVAL_QUERY") -> Optional[List[float]]:
+EMBED_DIMS = 768
+
+
+def _normalize(vec: List[float]) -> List[float]:
+    """Scale a vector to length 1. Google says gemini-embedding-001 needs this for sizes under 3072
+    (gemini-embedding-2 already does it). Cosine search does not need it, but dot-product search does."""
+    norm = sum(x * x for x in vec) ** 0.5
+    return [x / norm for x in vec] if norm else vec
+
+
+def _gemini_payload(model: str, text: str, task_type: str, title: Optional[str]) -> dict:
+    """Build the Gemini embedContent body.
+
+    gemini-embedding-2 has no taskType field: the task goes into the text as a prefix, and the
+    output size must be set to 768 (the default is 3072, which does not fit vector(768)).
+    gemini-embedding-001 uses taskType (RETRIEVAL_DOCUMENT / RETRIEVAL_QUERY) and plain text.
     """
-    Embed text with multi-provider fallback (0 MB local RAM):
+    body: dict = {"model": f"models/{model}", "outputDimensionality": EMBED_DIMS}
+    if "embedding-2" in model:
+        if task_type == "RETRIEVAL_DOCUMENT":
+            text = f"title: {title or 'none'} | text: {text}"
+        else:
+            text = f"task: search result | query: {text}"
+    else:
+        body["taskType"] = task_type
+    body["content"] = {"parts": [{"text": text}]}
+    return body
+
+
+async def embed_text(
+    text: str, task_type: str = "RETRIEVAL_QUERY", title: Optional[str] = None
+) -> Optional[List[float]]:
+    """
+    Embed text (0 MB local RAM):
     1. Google Gemini embedding API (768-dim)
-    2. OpenRouter embeddings fallback (768-dim)
+    2. OpenRouter fallback, ONLY if settings.openrouter_embedding_fallback is True
+       (vectors from a different model cannot be compared with Gemini vectors)
     3. None -> caller gracefully uses BM25 lexical search
     """
     settings = get_settings()
@@ -27,21 +59,19 @@ async def embed_text(text: str, task_type: str = "RETRIEVAL_QUERY") -> Optional[
             f"{settings.gemini_embedding_model}:embedContent"
         )
         headers = {"Content-Type": "application/json", "x-goog-api-key": settings.gemini_api_key}
-        body = {
-            "model": f"models/{settings.gemini_embedding_model}",
-            "content": {"parts": [{"text": text}]},
-            "taskType": task_type,
-            "outputDimensionality": 768,
-        }
+        body = _gemini_payload(settings.gemini_embedding_model, text, task_type, title)
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
                 resp = await client.post(url, headers=headers, json=body)
                 resp.raise_for_status()
-                return resp.json()["embedding"]["values"]
+                vec = resp.json()["embedding"]["values"]
+                if len(vec) == EMBED_DIMS:
+                    return vec if "embedding-2" in settings.gemini_embedding_model else _normalize(vec)
+                logger.warning("Gemini embedding has %d dims, expected %d", len(vec), EMBED_DIMS)
         except Exception as exc:
-            logger.warning("Gemini embedding failed, trying OpenRouter fallback: %s", exc)
+            logger.warning("Gemini embedding failed: %s", exc)
 
-    if settings.openrouter_api_key:
+    if settings.openrouter_api_key and settings.openrouter_embedding_fallback:
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
                 resp = await client.post(
@@ -53,12 +83,12 @@ async def embed_text(text: str, task_type: str = "RETRIEVAL_QUERY") -> Optional[
                     json={
                         "model": settings.openrouter_embedding_model,
                         "input": text,
-                        "dimensions": 768,
+                        "dimensions": EMBED_DIMS,
                     },
                 )
                 resp.raise_for_status()
                 vec = resp.json()["data"][0]["embedding"]
-                if len(vec) == 768:
+                if len(vec) == EMBED_DIMS:
                     return vec
         except Exception as exc:
             logger.warning("OpenRouter embedding fallback failed: %s", exc)
@@ -74,7 +104,9 @@ async def upsert_chunks_pgvector(chunks: List[GuideChunk]) -> int:
 
     rows = []
     for chunk in chunks:
-        vector = await embed_text(chunk.chunk_text, task_type="RETRIEVAL_DOCUMENT")
+        vector = await embed_text(
+            chunk.chunk_text, task_type="RETRIEVAL_DOCUMENT", title=chunk.source_title
+        )
         payload = chunk.to_payload()
         rows.append(
             {
