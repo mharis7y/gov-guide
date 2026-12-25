@@ -12,6 +12,7 @@ import {
   Sun,
 } from "@phosphor-icons/react";
 import { getApiMode } from "@/lib/api";
+import { cn } from "@/lib/utils";
 
 interface HeaderProps {
   activeSourceCount: number;
@@ -81,15 +82,21 @@ export function Header({
               aria-label={sidebarOpen ? "Close sidebar" : "Open sidebar"}
               aria-pressed={sidebarOpen}
               title={sidebarOpen ? "Hide taskbar" : "Show taskbar"}
-              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors hover:border-border-strong hover:bg-surface-muted"
+              className={cn(
+                "inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors hover:border-border-strong hover:bg-surface-muted",
+                sidebarOpen && "lg:hidden"
+              )}
             >
-              <SidebarSimple size={19} weight={sidebarOpen ? "fill" : "bold"} aria-hidden="true" />
+              <SidebarSimple size={19} weight="bold" aria-hidden="true" />
             </button>
           )}
           <button
             type="button"
             onClick={onResetHome}
-            className="group flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl px-1.5 text-left transition-colors hover:bg-surface-muted/70"
+            className={cn(
+              "group flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl px-1.5 text-left transition-colors hover:bg-surface-muted/70",
+              isLoggedIn && sidebarOpen && "lg:hidden"
+            )}
           >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground shadow-sm transition-transform duration-150 group-active:scale-95">
             <ShieldCheck size={20} weight="fill" aria-hidden="true" />
