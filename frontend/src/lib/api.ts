@@ -346,3 +346,17 @@ export async function adminLogin(
   }
   return res.json();
 }
+
+export async function adminTriggerVercelDeploy(
+  accessToken: string
+): Promise<{ status: string; job?: { id?: string; state?: string } }> {
+  const res = await fetch(`${getApiBaseUrl()}/api/admin/deploy-vercel`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, body.detail || "Could not trigger Vercel deploy.");
+  }
+  return res.json();
+}

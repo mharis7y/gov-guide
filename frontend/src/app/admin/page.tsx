@@ -27,6 +27,7 @@ import {
   adminListReports,
   adminLogin,
   adminReindexDept,
+  adminTriggerVercelDeploy,
   adminUpdateReport,
   adminUploadDoc,
 } from "@/lib/api";
@@ -86,6 +87,7 @@ export default function AdminConsolePage() {
   >("all");
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [loading, setLoading] = useState(false);
+  const [deployingVercel, setDeployingVercel] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -218,6 +220,23 @@ export default function AdminConsolePage() {
       await loadData();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Could not update report.");
+    }
+  };
+
+  const handleTriggerVercel = async () => {
+    if (!accessToken) return;
+    setDeployingVercel(true);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      const res = await adminTriggerVercelDeploy(accessToken);
+      setSuccessMsg(
+        `Vercel frontend deployment triggered (status: ${res.status}${res.job?.id ? `, job: ${res.job.id}` : ""}).`
+      );
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to trigger Vercel deploy.");
+    } finally {
+      setDeployingVercel(false);
     }
   };
 
@@ -527,43 +546,136 @@ export default function AdminConsolePage() {
 
               {/* Overview Stats (Always shown on Overview, compact on others) */}
               {stats && (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <div className="rounded-2xl border border-border bg-surface p-4">
-                    <p className="font-mono text-[11px] font-bold text-muted-foreground uppercase">
-                      Active Guides
-                    </p>
-                    <p className="mt-1 font-display text-2xl font-extrabold text-accent">
-                      {stats.active_docs}
-                    </p>
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <div className="rounded-2xl border border-border bg-surface p-4">
+                      <p className="font-mono text-[11px] font-bold text-muted-foreground uppercase">
+                        Active Guides
+                      </p>
+                      <p className="mt-1 font-display text-2xl font-extrabold text-accent">
+                        {stats.active_docs}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-border bg-surface p-4">
+                      <p className="font-mono text-[11px] font-bold text-muted-foreground uppercase">
+                        Superseded
+                      </p>
+                      <p className="mt-1 font-display text-2xl font-extrabold text-foreground">
+                        {stats.superseded_docs}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-border bg-surface p-4">
+                      <p className="font-mono text-[11px] font-bold text-muted-foreground uppercase">
+                        Open Reports
+                      </p>
+                      <p className="mt-1 font-display text-2xl font-extrabold text-warning">
+                        {stats.open_reports}
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-border bg-surface p-4">
+                      <p className="font-mono text-[11px] font-bold text-muted-foreground uppercase">
+                        Cached Queries
+                      </p>
+                      <p className="mt-1 font-display text-2xl font-extrabold text-foreground">
+                        {stats.cached_queries}
+                      </p>
+                      <p className="mt-0.5 font-mono text-[10px] text-muted-foreground">
+                        Groq {stats.llm_events.groq} • Gem {stats.llm_events.gemini} • OR{" "}
+                        {stats.llm_events.openrouter}
+                      </p>
+                    </div>
                   </div>
-                  <div className="rounded-2xl border border-border bg-surface p-4">
-                    <p className="font-mono text-[11px] font-bold text-muted-foreground uppercase">
-                      Superseded
-                    </p>
-                    <p className="mt-1 font-display text-2xl font-extrabold text-foreground">
-                      {stats.superseded_docs}
-                    </p>
-                  </div>
-                  <div className="rounded-2xl border border-border bg-surface p-4">
-                    <p className="font-mono text-[11px] font-bold text-muted-foreground uppercase">
-                      Open Reports
-                    </p>
-                    <p className="mt-1 font-display text-2xl font-extrabold text-warning">
-                      {stats.open_reports}
-                    </p>
-                  </div>
-                  <div className="rounded-2xl border border-border bg-surface p-4">
-                    <p className="font-mono text-[11px] font-bold text-muted-foreground uppercase">
-                      Cached Queries
-                    </p>
-                    <p className="mt-1 font-display text-2xl font-extrabold text-foreground">
-                      {stats.cached_queries}
-                    </p>
-                    <p className="mt-0.5 font-mono text-[10px] text-muted-foreground">
-                      Groq {stats.llm_events.groq} • Gem {stats.llm_events.gemini} • OR{" "}
-                      {stats.llm_events.openrouter}
-                    </p>
-                  </div>
+
+                  {/* Database Health, Storage & Vercel Deploy Panel */}
+                  {stats.health && (
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                      <div className="rounded-2xl border border-border bg-surface p-4">
+                        <div className="flex items-center justify-between">
+                          <span className="font-mono text-[11px] font-bold text-muted-foreground uppercase">
+                            Database &amp; pgvector Health
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                              stats.health.database === "up"
+                                ? "bg-accent-soft text-accent"
+                                : "bg-danger-soft text-danger"
+                            }`}
+                          >
+                            {stats.health.database}
+                          </span>
+                        </div>
+                        <p className="mt-2 text-xs text-foreground">
+                          Supabase PostgreSQL:{" "}
+                          <strong className="font-mono">{stats.health.latency_ms} ms</strong>
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          pgvector Index:{" "}
+                          <strong className="text-foreground">
+                            {stats.health.active_chunks} active
+                          </strong>{" "}
+                          / {stats.health.total_chunks} total chunks
+                        </p>
+                      </div>
+
+                      <div className="rounded-2xl border border-border bg-surface p-4">
+                        <div className="flex items-center justify-between">
+                          <span className="font-mono text-[11px] font-bold text-muted-foreground uppercase">
+                            Storage Usage (Free Tier)
+                          </span>
+                          <span className="font-mono text-[11px] font-bold text-accent">
+                            {stats.health.estimated_mb} / {stats.health.free_tier_limit_mb} MB
+                          </span>
+                        </div>
+                        <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-surface-muted">
+                          <div
+                            className="h-full rounded-full bg-accent"
+                            style={{
+                              width: `${Math.min(
+                                100,
+                                Math.max(
+                                  2,
+                                  (stats.health.estimated_mb /
+                                    stats.health.free_tier_limit_mb) *
+                                    100
+                                )
+                              )}%`,
+                            }}
+                          />
+                        </div>
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          {stats.health.history_rows} search history rows • {stats.cached_queries}{" "}
+                          cached responses
+                        </p>
+                      </div>
+
+                      <div className="flex flex-col justify-between rounded-2xl border border-border bg-surface p-4">
+                        <div className="flex items-center justify-between">
+                          <span className="font-mono text-[11px] font-bold text-muted-foreground uppercase">
+                            Vercel Frontend Deploy
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                              stats.health.vercel_hook_configured
+                                ? "bg-accent-soft text-accent"
+                                : "bg-surface-muted text-muted-foreground"
+                            }`}
+                          >
+                            {stats.health.vercel_hook_configured ? "Hook Ready" : "Not Set"}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleTriggerVercel}
+                          disabled={deployingVercel}
+                          className="mt-3 min-h-9 w-full cursor-pointer rounded-xl bg-accent px-3 text-xs font-bold text-accent-foreground transition-colors hover:bg-accent-hover disabled:opacity-60"
+                        >
+                          {deployingVercel
+                            ? "Triggering Vercel..."
+                            : "Update / Redeploy Vercel"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
