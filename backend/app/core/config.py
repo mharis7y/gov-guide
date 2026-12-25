@@ -67,7 +67,7 @@ class Settings(BaseSettings):
     )
 
     app_env: str = "development"
-    allowed_origins: str = "http://localhost:3000,http://localhost:5173"
+    allowed_origins: str = "http://localhost:3000,http://localhost:5173,https://gov-guide.onrender.com"
 
     # Supabase
     supabase_url: str = ""
