@@ -3,6 +3,7 @@ import { scanForPII } from "./pii-guard";
 import type {
   AdminDocRecord,
   AdminReportRecord,
+  AdminStats,
   AskRequest,
   AskResponse,
   DepartmentSlug,
@@ -301,4 +302,31 @@ export async function adminUpdateReport(
     const body = await res.json().catch(() => ({}));
     throw new ApiError(res.status, body.detail || "Could not update report.");
   }
+}
+
+export async function adminReindexDept(
+  dept: DepartmentSlug,
+  accessToken: string
+): Promise<{ status: string; department: string }> {
+  const res = await fetch(`${getApiBaseUrl()}/api/admin/departments/${dept}/re-index`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, body.detail || "Cache clear failed.");
+  }
+  return res.json();
+}
+
+export async function adminGetStats(accessToken: string): Promise<AdminStats> {
+  const res = await fetch(`${getApiBaseUrl()}/api/admin/stats`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, body.detail || "Could not load admin stats.");
+  }
+  return res.json();
 }

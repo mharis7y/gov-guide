@@ -143,15 +143,33 @@ export function Header({
           )}
 
           {userEmail ? (
-            <button
-              type="button"
-              onClick={onSignOut}
-              title={`Signed in as ${userEmail} — click to sign out`}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-border-strong hover:bg-surface-muted"
-            >
-              <SignOut size={16} weight="bold" aria-hidden="true" />
-              <span className="hidden max-w-24 truncate md:inline">{userEmail}</span>
-            </button>
+            <div className="flex items-center gap-1.5">
+              <span
+                className="hidden items-center gap-1.5 rounded-xl border border-border bg-surface-muted px-2.5 py-1.5 text-xs font-semibold text-foreground md:inline-flex"
+                title={userEmail}
+              >
+                <span
+                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                    isAdmin
+                      ? "bg-accent text-accent-foreground"
+                      : "bg-surface text-muted-foreground"
+                  }`}
+                >
+                  {isAdmin ? "Admin" : "Citizen"}
+                </span>
+                <span className="max-w-28 truncate">{userEmail}</span>
+              </span>
+              <button
+                type="button"
+                onClick={onSignOut}
+                aria-label="Sign out"
+                title="Sign out"
+                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-danger/50 hover:bg-danger-soft hover:text-danger"
+              >
+                <SignOut size={16} weight="bold" aria-hidden="true" />
+                <span className="hidden sm:inline">Sign Out</span>
+              </button>
+            </div>
           ) : (
             <button
               type="button"

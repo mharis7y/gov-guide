@@ -16,9 +16,15 @@ interface AuthModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSuccess?: () => void;
+  redirectPath?: string;
 }
 
-export function AuthModal({ open, onOpenChange, onSuccess }: AuthModalProps) {
+export function AuthModal({
+  open,
+  onOpenChange,
+  onSuccess,
+  redirectPath = "/",
+}: AuthModalProps) {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -36,7 +42,10 @@ export function AuthModal({ open, onOpenChange, onSuccess }: AuthModalProps) {
     const { error: authErr } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: typeof window !== "undefined" ? window.location.origin : undefined,
+        redirectTo:
+          typeof window !== "undefined"
+            ? `${window.location.origin}${redirectPath}`
+            : undefined,
       },
     });
     if (authErr) {

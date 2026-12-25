@@ -256,3 +256,39 @@ async def update_report_status(
     if not res.data:
         raise HTTPException(status_code=404, detail="Report not found.")
     return {"report": res.data[0]}
+
+
+@router.get("/stats")
+async def get_admin_stats(
+    admin: AuthenticatedUser = Depends(require_admin),
+) -> dict:
+    """Return overview counts for the Admin Console (docs, reports, cache, LLM events)."""
+    sb = get_supabase_client()
+    if sb is None:
+        return {
+            "active_docs": 0,
+            "superseded_docs": 0,
+            "open_reports": 0,
+            "cached_queries": 0,
+            "llm_events": {"groq": 0, "gemini": 0, "openrouter": 0, "fallback": 0},
+        }
+
+    active_res = sb.table("documents").select("id", count="exact").eq("status", "active").execute()
+    sup_res = sb.table("documents").select("id", count="exact").eq("status", "superseded").execute()
+    rep_res = sb.table("outdated_reports").select("id", count="exact").eq("status", "open").execute()
+    cache_res = sb.table("query_cache").select("cache_key", count="exact").execute()
+    llm_res = sb.table("llm_events").select("provider").order("created_at", desc=True).limit(200).execute()
+
+    provider_counts = {"groq": 0, "gemini": 0, "openrouter": 0, "fallback": 0}
+    for row in llm_res.data or []:
+        p = row.get("provider")
+        if p in provider_counts:
+            provider_counts[p] += 1
+
+    return {
+        "active_docs": active_res.count or 0,
+        "superseded_docs": sup_res.count or 0,
+        "open_reports": rep_res.count or 0,
+        "cached_queries": cache_res.count or 0,
+        "llm_events": provider_counts,
+    }

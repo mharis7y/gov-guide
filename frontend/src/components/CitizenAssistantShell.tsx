@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { AnimatePresence, MotionConfig } from "motion/react";
 import { CheckCircle, ShieldCheck } from "@phosphor-icons/react";
 import {
@@ -332,13 +333,27 @@ export function CitizenAssistantShell() {
               — Source-verified citizen guidance. Always confirm final fees on the
               linked official portal.
             </p>
-            <button
-              type="button"
-              onClick={() => setSourcesOpen(true)}
-              className="cursor-pointer font-semibold text-accent underline-offset-4 hover:underline"
-            >
-              View {sources.length} Official Sources
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-4">
+              <button
+                type="button"
+                onClick={() => setSourcesOpen(true)}
+                className="cursor-pointer font-semibold text-accent underline-offset-4 hover:underline"
+              >
+                View {sources.length} Official Sources
+              </button>
+              <Link
+                href="/login"
+                className="font-semibold text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              >
+                Citizen / Admin Login
+              </Link>
+              <Link
+                href="/admin"
+                className="font-semibold text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              >
+                Admin Console
+              </Link>
+            </div>
           </div>
         </footer>
 
@@ -360,6 +375,8 @@ export function CitizenAssistantShell() {
           onOpenChange={setHistoryOpen}
           items={historyItems}
           loading={historyLoading}
+          userEmail={userEmail}
+          onOpenAuth={() => setAuthOpen(true)}
           onSelectHistory={(item) => {
             setQuery(item.query_text);
             setLastSubmittedQuery(item.query_text);

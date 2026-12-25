@@ -16,6 +16,8 @@ interface SearchHistoryDrawerProps {
   onOpenChange: (open: boolean) => void;
   items: SearchHistoryItem[];
   loading: boolean;
+  userEmail?: string | null;
+  onOpenAuth?: () => void;
   onSelectHistory: (item: SearchHistoryItem) => void;
 }
 
@@ -24,6 +26,8 @@ export function SearchHistoryDrawer({
   onOpenChange,
   items,
   loading,
+  userEmail,
+  onOpenAuth,
   onSelectHistory,
 }: SearchHistoryDrawerProps) {
   return (
@@ -54,6 +58,33 @@ export function SearchHistoryDrawer({
                 <X size={18} weight="bold" />
               </button>
             </Dialog.Close>
+          </div>
+
+          <div className="border-b border-border bg-surface-muted/50 px-5 py-2.5 text-xs">
+            {userEmail ? (
+              <p className="text-muted-foreground">
+                Synced to account:{" "}
+                <strong className="font-semibold text-foreground">{userEmail}</strong>
+              </p>
+            ) : (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">
+                  Guest browser session
+                </span>
+                {onOpenAuth && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOpenChange(false);
+                      onOpenAuth();
+                    }}
+                    className="cursor-pointer font-bold text-accent hover:underline"
+                  >
+                    Sign in to sync
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="flex-1 space-y-3 overflow-y-auto p-5">

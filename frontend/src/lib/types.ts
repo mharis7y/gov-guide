@@ -145,6 +145,19 @@ export interface AdminReportRecord {
   created_at: string;
 }
 
+export interface AdminStats {
+  active_docs: number;
+  superseded_docs: number;
+  open_reports: number;
+  cached_queries: number;
+  llm_events: {
+    groq: number;
+    gemini: number;
+    openrouter: number;
+    fallback: number;
+  };
+}
+
 export type SimulatedApiScenario =
   | "auto"
   | "cached"
