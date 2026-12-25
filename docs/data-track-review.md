@@ -85,3 +85,10 @@ Limits, written plainly:
 
 ## Not touched
 Auth, admin, frontend, rate limiting, LLM router, retrieval fusion, BM25.
+
+## Section sources (follow-up, 25 Dec 2026)
+- A guide used to give ONE link to every chunk, so an answer about the FBR advance tax cited the KP Excise page, and a CNIC fee answer cited the steps page instead of the fee page. Now each section uses the first https link on its own `Source:` / `Sources:` line, and falls back to the guide's link when the section has none. Only that one change is in `chunker.py` (a small helper and two lines). Admin uploads work as before: text without `Source:` lines keeps the link the admin entered.
+- Vehicle sections 3.3, 3.3A, 3.3B and 3.8 point at the FBR rate card. Sections 3.3 now says the rates are the FBR's, that the KP Excise site does not publish or confirm them, and that its older table will show different numbers.
+- A section with several sources carries only the first link as its citation; the others stay in the text.
+- The daily check is not affected: it watches the pages in `LIVE_WATCH`, not the chunk links. The FBR card is still not watched.
+- After merging, load the guides again with `python -m app.ingestion.sync_job --seed-local --force`. Without `--force` a guide whose text did not change (CNIC, Passport, Domicile) is skipped and keeps the old links.
