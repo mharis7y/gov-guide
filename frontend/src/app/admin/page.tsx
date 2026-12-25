@@ -27,7 +27,7 @@ import {
   adminListReports,
   adminLogin,
   adminReindexDept,
-  adminTriggerVercelDeploy,
+  adminTriggerRenderDeploy,
   adminUpdateReport,
   adminUploadDoc,
 } from "@/lib/api";
@@ -245,18 +245,16 @@ export default function AdminConsolePage() {
     }
   };
 
-  const handleTriggerVercel = async () => {
+  const handleTriggerRender = async () => {
     if (!accessToken) return;
     setDeployingVercel(true);
     setError(null);
     setSuccessMsg(null);
     try {
-      const res = await adminTriggerVercelDeploy(accessToken);
-      setSuccessMsg(
-        `Vercel frontend deployment triggered (status: ${res.status}${res.job?.id ? `, job: ${res.job.id}` : ""}).`
-      );
+      const res = await adminTriggerRenderDeploy(accessToken);
+      setSuccessMsg(`Render frontend deployment triggered (status: ${res.status}).`);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to trigger Vercel deploy.");
+      setError(err instanceof Error ? err.message : "Failed to trigger Render deploy.");
     } finally {
       setDeployingVercel(false);
     }
@@ -671,27 +669,27 @@ export default function AdminConsolePage() {
                       <div className="flex flex-col justify-between rounded-2xl border border-border bg-surface p-4">
                         <div className="flex items-center justify-between">
                           <span className="font-mono text-[11px] font-bold text-muted-foreground uppercase">
-                            Vercel Frontend Deploy
+                            Render Frontend Deploy
                           </span>
                           <span
                             className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
-                              stats.health.vercel_hook_configured
+                              stats.health.render_hook_configured
                                 ? "bg-accent-soft text-accent"
                                 : "bg-surface-muted text-muted-foreground"
                             }`}
                           >
-                            {stats.health.vercel_hook_configured ? "Hook Ready" : "Not Set"}
+                            {stats.health.render_hook_configured ? "Hook Ready" : "Not Set"}
                           </span>
                         </div>
                         <button
                           type="button"
-                          onClick={handleTriggerVercel}
+                          onClick={handleTriggerRender}
                           disabled={deployingVercel}
                           className="mt-3 min-h-9 w-full cursor-pointer rounded-xl bg-accent px-3 text-xs font-bold text-accent-foreground transition-colors hover:bg-accent-hover disabled:opacity-60"
                         >
                           {deployingVercel
-                            ? "Triggering Vercel..."
-                            : "Update / Redeploy Vercel"}
+                            ? "Triggering Render..."
+                            : "Update / Redeploy Render"}
                         </button>
                       </div>
                     </div>

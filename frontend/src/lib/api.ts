@@ -347,16 +347,16 @@ export async function adminLogin(
   return res.json();
 }
 
-export async function adminTriggerVercelDeploy(
+export async function adminTriggerRenderDeploy(
   accessToken: string
-): Promise<{ status: string; job?: { id?: string; state?: string } }> {
-  const res = await fetch(`${getApiBaseUrl()}/api/admin/deploy-vercel`, {
+): Promise<{ status: string }> {
+  const res = await fetch(`${getApiBaseUrl()}/api/admin/deploy-render`, {
     method: "POST",
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new ApiError(res.status, body.detail || "Could not trigger Vercel deploy.");
+    throw new ApiError(res.status, body.detail || "Could not trigger Render deploy.");
   }
   return res.json();
 }

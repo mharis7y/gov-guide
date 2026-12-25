@@ -324,7 +324,7 @@ async def get_admin_stats(
                 "history_rows": 0,
                 "estimated_mb": 0.0,
                 "free_tier_limit_mb": 500,
-                "vercel_hook_configured": bool(settings.vercel_deploy_hook_url),
+                "render_hook_configured": bool(settings.render_deploy_hook_url),
             },
         }
 
@@ -368,22 +368,22 @@ async def get_admin_stats(
             "history_rows": history_rows,
             "estimated_mb": estimated_mb,
             "free_tier_limit_mb": 500,
-            "vercel_hook_configured": bool(settings.vercel_deploy_hook_url),
+            "render_hook_configured": bool(settings.render_deploy_hook_url),
         },
     }
 
 
-@router.post("/deploy-vercel")
-async def trigger_vercel_deploy(
+@router.post("/deploy-render")
+async def trigger_render_deploy(
     admin: AuthenticatedUser = Depends(require_admin),
 ) -> dict:
-    """Trigger a Vercel frontend redeployment via configured Deploy Hook URL."""
+    """Trigger a Render frontend redeployment via configured Deploy Hook URL."""
     settings = get_settings()
-    hook_url = settings.vercel_deploy_hook_url.strip()
+    hook_url = settings.render_deploy_hook_url.strip()
     if not hook_url:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="VERCEL_DEPLOY_HOOK_URL is not configured in backend/.env.",
+            detail="RENDER_DEPLOY_HOOK_URL is not configured in backend/.env.",
         )
 
     try:
@@ -393,10 +393,10 @@ async def trigger_vercel_deploy(
             data = resp.json() if resp.content else {}
         return {
             "status": "triggered",
-            "job": data.get("job", {}),
+            "deploy": data,
         }
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Failed to trigger Vercel deploy hook: {exc}",
+            detail=f"Failed to trigger Render deploy hook: {exc}",
         )

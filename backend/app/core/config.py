@@ -96,8 +96,8 @@ class Settings(BaseSettings):
     admin_password: str = "admin"
     admin_jwt_secret: str = ""
 
-    # Vercel Deploy Hook (Optional)
-    vercel_deploy_hook_url: str = ""
+    # Render Deploy Hook (Optional)
+    render_deploy_hook_url: str = ""
 
     # Rate Limiting & Cache
     rate_limit_query: str = "15/minute"

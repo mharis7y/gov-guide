@@ -165,7 +165,7 @@ export interface AdminStats {
     history_rows: number;
     estimated_mb: number;
     free_tier_limit_mb: number;
-    vercel_hook_configured: boolean;
+    render_hook_configured: boolean;
   };
 }
 
