@@ -53,6 +53,7 @@ export function CitizenAssistantShell() {
   const [reportOpen, setReportOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [sidebarDesktopOpen, setSidebarDesktopOpen] = useState(true);
   const [sidebarMobileOpen, setSidebarMobileOpen] = useState(false);
   const [activeHistoryId, setActiveHistoryId] = useState<string | null>(null);
   const [historyItems, setHistoryItems] = useState<SearchHistoryItem[]>([]);
@@ -205,8 +206,10 @@ export function CitizenAssistantShell() {
     <MotionConfig reducedMotion="user">
       <div className="flex h-screen overflow-hidden bg-background">
         <ChatSidebar
+          openDesktop={sidebarDesktopOpen}
           openMobile={sidebarMobileOpen}
           onCloseMobile={() => setSidebarMobileOpen(false)}
+          onToggleDesktop={() => setSidebarDesktopOpen((v) => !v)}
           historyItems={historyItems}
           historyLoading={historyLoading}
           activeHistoryId={activeHistoryId}
@@ -229,11 +232,14 @@ export function CitizenAssistantShell() {
           <Header
             activeSourceCount={activeSourceCount}
             onOpenSources={() => setSourcesOpen(true)}
-            onOpenHistory={handleOpenHistory}
-            onToggleSidebar={() => setSidebarMobileOpen(true)}
-            onOpenAuth={() => setAuthOpen(true)}
-            onSignOut={handleSignOut}
-            userEmail={userEmail}
+            sidebarOpen={sidebarDesktopOpen}
+            onToggleSidebar={() => {
+              if (window.innerWidth >= 1024) {
+                setSidebarDesktopOpen((v) => !v);
+              } else {
+                setSidebarMobileOpen((v) => !v);
+              }
+            }}
             isAdmin={isAdmin}
             onResetHome={handleResetHome}
           />

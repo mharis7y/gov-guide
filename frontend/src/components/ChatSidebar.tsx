@@ -17,8 +17,10 @@ import type { SearchHistoryItem } from "@/lib/types";
 import { cn, formatVerifiedDate } from "@/lib/utils";
 
 interface ChatSidebarProps {
+  openDesktop: boolean;
   openMobile: boolean;
   onCloseMobile: () => void;
+  onToggleDesktop: () => void;
   historyItems: SearchHistoryItem[];
   historyLoading: boolean;
   activeHistoryId: string | null;
@@ -31,8 +33,10 @@ interface ChatSidebarProps {
 }
 
 export function ChatSidebar({
+  openDesktop,
   openMobile,
   onCloseMobile,
+  onToggleDesktop,
   historyItems,
   historyLoading,
   activeHistoryId,
@@ -81,6 +85,15 @@ export function ChatSidebar({
             className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface-muted hover:text-foreground lg:hidden"
           >
             <X size={17} weight="bold" />
+          </button>
+          <button
+            type="button"
+            onClick={onToggleDesktop}
+            aria-label="Collapse sidebar"
+            title="Hide taskbar"
+            className="hidden h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-surface-muted hover:text-foreground lg:inline-flex"
+          >
+            <X size={16} weight="bold" />
           </button>
         </div>
 
@@ -250,8 +263,10 @@ export function ChatSidebar({
 
   return (
     <>
-      {/* Desktop Persistent Sidebar */}
-      <aside className="no-print hidden shrink-0 lg:block">{sidebarContent}</aside>
+      {/* Desktop Collapsible Sidebar */}
+      {openDesktop && (
+        <aside className="no-print hidden shrink-0 lg:block">{sidebarContent}</aside>
+      )}
 
       {/* Mobile Slide-Over Sidebar */}
       {openMobile && (

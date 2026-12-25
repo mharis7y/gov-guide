@@ -4,13 +4,10 @@ import React, { useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   BookOpenText,
-  ClockCounterClockwise,
   GearSix,
-  List,
   Moon,
+  SidebarSimple,
   ShieldCheck,
-  SignIn,
-  SignOut,
   Sun,
 } from "@phosphor-icons/react";
 import { getApiMode } from "@/lib/api";
@@ -18,11 +15,8 @@ import { getApiMode } from "@/lib/api";
 interface HeaderProps {
   activeSourceCount: number;
   onOpenSources: () => void;
-  onOpenHistory: () => void;
-  onToggleSidebar?: () => void;
-  onOpenAuth: () => void;
-  onSignOut: () => void;
-  userEmail: string | null;
+  sidebarOpen: boolean;
+  onToggleSidebar: () => void;
   isAdmin: boolean;
   onResetHome: () => void;
 }
@@ -48,11 +42,8 @@ function getServerThemeSnapshot(): boolean {
 export function Header({
   activeSourceCount,
   onOpenSources,
-  onOpenHistory,
+  sidebarOpen,
   onToggleSidebar,
-  onOpenAuth,
-  onSignOut,
-  userEmail,
   isAdmin,
   onResetHome,
 }: HeaderProps) {
@@ -78,16 +69,16 @@ export function Header({
     <header className="no-print sticky top-0 z-40 border-b border-border bg-surface/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-2 px-3 sm:px-6">
         <div className="flex items-center gap-1.5">
-          {onToggleSidebar && (
-            <button
-              type="button"
-              onClick={onToggleSidebar}
-              aria-label="Open history sidebar"
-              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-foreground hover:bg-surface-muted lg:hidden"
-            >
-              <List size={19} weight="bold" aria-hidden="true" />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={onToggleSidebar}
+            aria-label={sidebarOpen ? "Close sidebar" : "Open sidebar"}
+            aria-pressed={sidebarOpen}
+            title={sidebarOpen ? "Hide taskbar" : "Show taskbar"}
+            className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-foreground transition-colors hover:border-border-strong hover:bg-surface-muted"
+          >
+            <SidebarSimple size={19} weight={sidebarOpen ? "fill" : "bold"} aria-hidden="true" />
+          </button>
           <button
             type="button"
             onClick={onResetHome}
@@ -127,21 +118,11 @@ export function Header({
 
           <button
             type="button"
-            onClick={onOpenHistory}
-            aria-label="Open search history"
-            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-border-strong hover:bg-surface-muted sm:text-sm"
-          >
-            <ClockCounterClockwise size={17} weight="duotone" aria-hidden="true" />
-            <span className="hidden sm:inline">History</span>
-          </button>
-
-          <button
-            type="button"
             onClick={onOpenSources}
             className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-border-strong hover:bg-surface-muted sm:px-3.5 sm:text-sm"
           >
             <BookOpenText size={17} weight="duotone" aria-hidden="true" />
-            <span className="hidden md:inline">Official Sources</span>
+            <span className="hidden sm:inline">Official Sources</span>
             <span className="rounded-md bg-accent-soft px-1.5 py-0.5 font-mono text-xs font-semibold text-accent">
               {activeSourceCount}
             </span>
@@ -155,45 +136,6 @@ export function Header({
               <GearSix size={16} weight="bold" aria-hidden="true" />
               <span className="hidden sm:inline">Admin</span>
             </Link>
-          )}
-
-          {userEmail ? (
-            <div className="flex items-center gap-1.5">
-              <span
-                className="hidden items-center gap-1.5 rounded-xl border border-border bg-surface-muted px-2.5 py-1.5 text-xs font-semibold text-foreground md:inline-flex"
-                title={userEmail}
-              >
-                <span
-                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
-                    isAdmin
-                      ? "bg-accent text-accent-foreground"
-                      : "bg-surface text-muted-foreground"
-                  }`}
-                >
-                  {isAdmin ? "Admin" : "Citizen"}
-                </span>
-                <span className="max-w-28 truncate">{userEmail}</span>
-              </span>
-              <button
-                type="button"
-                onClick={onSignOut}
-                aria-label="Sign out"
-                title="Sign out"
-                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:border-danger/50 hover:bg-danger-soft hover:text-danger"
-              >
-                <SignOut size={16} weight="bold" aria-hidden="true" />
-                <span className="hidden sm:inline">Sign Out</span>
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={onOpenAuth}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-accent px-3 py-2 text-xs font-bold text-accent-foreground transition-colors hover:bg-accent-hover sm:px-3.5 sm:text-sm"
-            >
-              <SignIn size={16} weight="bold" aria-hidden="true" />
-              <span>Sign In</span>
-            </button>
           )}
 
           <button
