@@ -89,7 +89,7 @@ class QueryResponse(BaseModel):
 class OfficialSourceOut(BaseModel):
     service_category: FrontendCategory
     department: DepartmentSlug
-    jurisdiction: string
+    jurisdiction: str
     title: str
     url: str
     last_verified_at: str
