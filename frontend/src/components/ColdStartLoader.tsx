@@ -1,10 +1,21 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { CircleNotch } from "@phosphor-icons/react";
 
+// The free Render server sleeps after 15 minutes idle and needs 30-50 s to wake up (SRS NFR-01).
+// After this many seconds with no answer we tell the citizen why it is slow.
+const WAKE_MESSAGE_AFTER_SECONDS = 6;
+
 export function ColdStartLoader() {
+  const [waking, setWaking] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setWaking(true), WAKE_MESSAGE_AFTER_SECONDS * 1000);
+    return () => clearTimeout(timer);
+  }, []);
+
   return (
     <motion.section
       role="status"
@@ -21,10 +32,12 @@ export function ColdStartLoader() {
         </span>
         <div className="space-y-1">
           <h2 className="font-display text-sm font-bold text-foreground sm:text-base">
-            Searching verified official guides...
+            {waking ? "Waking up verification server..." : "Searching verified official guides..."}
           </h2>
           <p className="text-xs leading-relaxed text-muted-foreground sm:text-[13px]">
-            Checking active official portals, required document checklists, and source verification dates.
+            {waking
+              ? "The free server was asleep. This can take up to a minute the first time. Please keep this page open."
+              : "Checking active official portals, required document checklists, and source verification dates."}
           </p>
         </div>
       </div>

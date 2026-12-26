@@ -83,3 +83,27 @@ def test_off_topic_query_with_answerable_false_returns_not_found(monkeypatch):
     body = res.json()
     assert body["found"] is False
     assert body["steps"] == []
+
+
+def test_pii_guardrail_catches_lowercase_passport_spaced_cnic_and_phone():
+    for text in [
+        "passport ab1234567 fee",
+        "my cnic 12345 1234567 1",
+        "CNIC 12345 - 1234567 - 1",
+        "call me on 03001234567",
+        "0300-1234567",
+        "+92 300 1234567",
+    ]:
+        blocked, _ = scan_for_pii(text)
+        assert blocked is True, text
+
+
+def test_pii_guardrail_does_not_block_normal_fee_and_number_questions():
+    for text in [
+        "What is the fee Rs 12500 for a 36 page 5 year passport?",
+        "token tax for a 1600 cc car in 2026",
+        "NADRA helpline 1777",
+        "Section 231B rate 6% for 1801 to 2000 cc",
+    ]:
+        blocked, _ = scan_for_pii(text)
+        assert blocked is False, text
