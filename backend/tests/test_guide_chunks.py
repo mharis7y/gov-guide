@@ -77,3 +77,31 @@ def test_keyword_search_puts_the_rate_table_first_for_the_1600_cc_question():
                      "What is the advance tax rate for a non-filer with a 1600 cc car?"):
         top = store.search(question)[0]
         assert top["section_title"].startswith("3.3.1 ") and "6.00%" in top["chunk_text"]
+
+
+# ---------- the two vehicle taxes must be hard to confuse ----------
+def test_registration_tax_and_token_tax_addon_say_they_are_different():
+    _, chunks = _load("vehicle_traffic")
+    reg = next(c for c in chunks if c.section_title.startswith("3.3.1 "))
+    token = next(c for c in chunks if c.section_title.startswith("3.8 "))
+    assert "paid when a vehicle is registered" in reg.chunk_text and "not the yearly federal tax" in reg.chunk_text
+    assert "NOT the Advance Tax Paid at Registration" in token.section_title
+    assert "different tax from the advance tax paid when a vehicle is registered" in token.chunk_text
+    assert "section 3.3.1" in token.chunk_text
+    # The token-tax amounts are not in the registration chunk and the 6% table is not in the token-tax chunk.
+    assert "Rs 120,000" not in reg.chunk_text and "6.00%" not in token.chunk_text
+
+
+def test_prompt_forbids_documents_that_are_not_in_the_chunks_and_mixing_taxes():
+    from app.core.llm_router import SYSTEM_PROMPT
+    assert "ONLY if the provided chunks name it" in SYSTEM_PROMPT
+    assert "Never add forms, certificates or affidavits from your own knowledge" in SYSTEM_PROMPT
+    assert "Do not mix taxes or fees from different sections" in SYSTEM_PROMPT
+    assert "Output ONLY valid JSON" in SYSTEM_PROMPT and SYSTEM_PROMPT.count("\n7. Output") == 1
+
+
+def test_form_c_and_engine_capacity_certificate_are_not_in_any_guide():
+    # The live app listed these as required documents. Our guides never mention them.
+    for name in GUIDES:
+        text = (ROOT_DIR / "data" / "verified_guides" / f"{name}.md").read_text(encoding="utf-8").lower()
+        assert "form-c" not in text and "engine capacity certificate" not in text

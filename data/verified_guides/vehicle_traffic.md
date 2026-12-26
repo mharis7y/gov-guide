@@ -51,7 +51,7 @@ Rates: 231B(1) and 231B(3) in section 3.3.1, 231B(2) in section 3.3A, 231B(2A) i
 Source: https://download1.fbr.gov.pk/Docs/202681113864992WithholdingTaxRatesCard2027.pdf (FBR Withholding Income Tax Rate Card, updated up to 30 June 2026)
 
 ## 3.3.1 Advance Tax at Registration: Percent of the Vehicle Value for Filers and Non-Filers (Section 231B(1) and 231B(3), FBR 2026 Card)
-This table gives the advance tax as a percent of the value of the vehicle, for ATL (filer) and non-ATL (non-filer) owners. It applies at the registration of a motor vehicle (231B(1)) and when a manufacturer sells a car or jeep (231B(3)). Find the row for the engine capacity in cc; for example, a 1600 cc car belongs in the row "1301 cc to 1600 cc".
+This table gives the advance tax paid when a vehicle is registered, as a percent of the value of the vehicle, for ATL (filer) and non-ATL (non-filer) owners. It applies at the registration of a motor vehicle (231B(1)) and when a manufacturer sells a car or jeep (231B(3)). It is not the yearly federal tax collected with the token tax (section 3.8), which is a fixed amount in rupees. Find the row for the engine capacity in cc; for example, a 1600 cc car belongs in the row "1301 cc to 1600 cc".
 
 | Engine capacity | ATL (filer) | Non-ATL (non-filer) |
 |---|---|---|
@@ -143,10 +143,10 @@ Documents people are usually asked for (**not confirmed on an official KP page, 
 3. Contact your district Excise office for the exact documents, the payment slip and any physical inspection of the vehicle. The official pages we read do not describe these steps, so they are not listed here.
 4. Collect the registration book and the number plates after payment.
 
-## 3.8 Federal Income Tax Collected With the Annual Token Tax (FBR Section 234)
-Whoever collects the annual motor vehicle (token) tax must also collect an advance income tax under Section 234 of the Income Tax Ordinance (from the Income Tax Ordinance text on the FBR website). This is **a federal tax added to the token tax, not the provincial token tax itself**. The provincial token tax rate is not published on the KP Excise pages we read. The FBR card (updated up to 30 June 2026) lists these amounts for motor vehicles by engine capacity. The card gives a "standard" amount and a larger amount "where motor vehicle tax is collected in lump sum" (it does not spell out the period for the standard amount):
+## 3.8 Yearly Federal Tax Collected With the Token Tax (FBR Section 234) — NOT the Advance Tax Paid at Registration
+This is a different tax from the advance tax paid when a vehicle is registered (section 3.3.1, a percent of the vehicle value). The amounts below are collected together with the annual motor vehicle (token) tax, under Section 234 of the Income Tax Ordinance. This is **a federal tax added to the token tax, not the provincial token tax itself**, and not a registration fee. The provincial token tax rate is not published on the KP Excise pages we read. The FBR card (updated up to 30 June 2026) lists these amounts for motor vehicles by engine capacity. The card gives a "standard" amount and a larger amount "where motor vehicle tax is collected in lump sum" (it does not spell out the period for the standard amount):
 
-| Engine capacity | Standard rate: ATL (filer) | Standard rate: non-ATL | Token tax paid in lump sum: ATL | Token tax paid in lump sum: non-ATL |
+| Engine capacity | Standard amount: ATL (filer) | Standard amount: non-ATL | Token tax paid in lump sum: ATL | Token tax paid in lump sum: non-ATL |
 |---|---|---|---|---|
 | Up to 1000 cc | Rs 800 | Rs 1,600 | Rs 10,000 | Rs 20,000 |
 | 1001 to 1199 cc | Rs 1,500 | Rs 3,000 | Rs 18,000 | Rs 36,000 |
