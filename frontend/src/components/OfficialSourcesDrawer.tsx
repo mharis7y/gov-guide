@@ -10,7 +10,7 @@ import {
   Warning,
   X,
 } from "@phosphor-icons/react";
-import { SERVICE_MAP } from "@/lib/constants";
+import { SERVICE_LIST, SERVICE_MAP } from "@/lib/constants";
 import type { OfficialSource, ServiceCategory } from "@/lib/types";
 import { cn, extractDomain, formatVerifiedDate } from "@/lib/utils";
 
@@ -94,6 +94,29 @@ export function OfficialSourcesDrawer({
 
           {/* Sources List */}
           <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
+            {sources.length === 0 && (
+              <div className="space-y-3">
+                <p className="rounded-xl border border-border bg-background/55 p-4 text-sm text-muted-foreground">
+                  The verified source list is not loaded yet (the server may be waking up). Close and
+                  reopen this panel in a few seconds. Meanwhile, these are the official portals:
+                </p>
+                {SERVICE_LIST.filter((svc) => filter === "all" || svc.id === filter).map((svc) => (
+                  <a
+                    key={svc.id}
+                    href={svc.officialPortalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block rounded-xl border border-border bg-background/55 p-3.5 text-sm transition-colors hover:border-accent hover:bg-accent-soft/35"
+                  >
+                    <span className="font-display font-bold text-foreground">{svc.shortTitle}</span>
+                    <span className="mt-1 flex items-center gap-1 font-mono text-[11px] text-accent">
+                      {extractDomain(svc.officialPortalUrl)}
+                      <ArrowSquareOut size={13} weight="bold" aria-hidden="true" />
+                    </span>
+                  </a>
+                ))}
+              </div>
+            )}
             {filtered.map((src) => {
               const isActive = src.status === "active";
               return (

@@ -9,7 +9,9 @@ import {
   askGovGuide,
   fetchOfficialSources,
   fetchSearchHistory,
+  getApiMode,
 } from "@/lib/api";
+import { SERVICE_LIST } from "@/lib/constants";
 import { MOCK_OFFICIAL_SOURCES } from "@/lib/mock-data";
 import type {
   AskResponse,
@@ -52,7 +54,10 @@ export function CitizenAssistantShell() {
     retryAfterSeconds?: number;
   } | null>(null);
 
-  const [sources, setSources] = useState<OfficialSource[]>(MOCK_OFFICIAL_SOURCES);
+  const [sources, setSources] = useState<OfficialSource[]>(
+    // Live mode starts empty so the sample (Punjab) sources are never shown as real ones.
+    getApiMode() === "live" ? [] : MOCK_OFFICIAL_SOURCES
+  );
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -247,7 +252,9 @@ export function CitizenAssistantShell() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const activeSourceCount = sources.filter((s) => s.status === "active").length;
+  // Before the live list loads there are 0 rows; the 4 portals are fixed, so show 4.
+  const activeSourceCount =
+    sources.filter((s) => s.status === "active").length || SERVICE_LIST.length;
   const inActiveChat = chatTurns.length > 0 || isLoading;
 
   return (
@@ -486,7 +493,7 @@ export function CitizenAssistantShell() {
                 onClick={() => setSourcesOpen(true)}
                 className="cursor-pointer font-semibold text-accent underline-offset-4 hover:underline"
               >
-                View {sources.length} Official Sources
+                View {sources.length || SERVICE_LIST.length} Official Sources
               </button>
               <Link
                 href="/admin"
