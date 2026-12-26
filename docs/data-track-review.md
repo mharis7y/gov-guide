@@ -1,12 +1,12 @@
 # Data track review (Noor / Hassan), 25 Dec 2026
 
-Branch: feat/noor-data-integration, based on origin/dev 234202a. Backend tests: 29 pass (8 existing + 21 new).
+Branch: feat/noor-data-integration (merged as PR 3, 25 Dec 2026). Later follow-ups: PR 4 (section sources) and the README data section. Section titles below describe the first PR.
 
 ## What changed
 1. Embeddings (backend/app/retrieval/pgvector_store.py, core/config.py, .env.example)
-   - Default model is now gemini-embedding-2 (text-embedding-004 is shut down).
-   - Sends outputDimensionality 768 (the default 3072 does not fit vector(768)), no taskType.
-   - Documents are embedded as "title: <source title> | text: <chunk>", questions as "task: search result | query: <question>".
+   - The team model is gemini-embedding-001 (Qudrat's choice). The code also supports gemini-embedding-2.
+   - 001 is sent with taskType (RETRIEVAL_DOCUMENT / RETRIEVAL_QUERY) and outputDimensionality 768. The 768-size vectors are normalised in code, because Google does not normalise them.
+   - embedding-2 has no taskType: documents are embedded as "title: <source title> | text: <chunk>", questions as "task: search result | query: <question>".
    - Any vector that is not 768 long is rejected.
    - The OpenRouter embedding fallback is now OFF unless OPENROUTER_EMBEDDING_FALLBACK=true, because vectors from different models cannot be compared.
    - After merging, re-run the seed (python -m app.ingestion.sync_job --seed-local). Old vectors, if any, came from another model.
@@ -81,6 +81,8 @@ Limits, written plainly:
 - **A page that cannot be downloaded is "NOT checked today", never "unchanged".** If some pages of a guide are blocked (NADRA may block GitHub's servers, as it blocked ours), the others are still compared, but the "last checked" date does not move and the summary line lists the guide as not fully checked. Nothing is deleted or changed.
 - A changed hash only says the page text changed. A person must read it. Any change in the text, such as a new news line, also counts.
 - The daily summary line at the end of the log shows which guides were fully checked.
+- **Second download (added 25 Dec 2026).** On the first GitHub Actions run, the KP Excise page saved a baseline and 30 seconds later was reported as changed. Downloading it six more times from another network gave the same bytes every time, with no counter, date or token in it, so the page itself looks stable. The likely cause is one odd answer to one download (a cached or partial page). The check now downloads again, after 20 seconds, any page that differs from its saved hash, and reports a change only if the second download agrees with the first. If the second download matches the saved hash again, it is logged as "Not a change". If the two downloads differ from each other, nothing is saved or reported and the guide is listed as not fully checked. A first baseline is also saved only when two downloads agree. Every download is logged with its length and a short hash.
+- A real change that is different on every download (for example a page with a live clock) is never reported. The log line "different text on two downloads" shows it. The fix for that page is to leave the changing part out of the text, not to ignore the page.
 - Not tested: a real daily run from GitHub Actions.
 
 ## Not touched

@@ -79,7 +79,7 @@ def _guide_urls(name):
 
 def test_vehicle_advance_tax_sections_cite_the_fbr_card_not_kp_excise():
     guide_url, urls, _ = _guide_urls("vehicle_traffic")
-    for section in ("3.3", "3.3A", "3.3B", "3.8"):
+    for section in ("3.3", "3.3.1", "3.3A", "3.3B", "3.8"):
         assert urls[section] == {FBR}, section
     for section in ("3.2", "3.4", "3.5"):
         assert urls[section] == {"https://www.kpexcise.gov.pk/new/mvtax/"}, section

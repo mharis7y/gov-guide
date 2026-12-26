@@ -5,7 +5,7 @@ import asyncio
 import json
 import logging
 from datetime import datetime, timezone
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 from app.core.config import DEPARTMENT_META, ROOT_DIR
 from app.db.supabase_client import get_supabase_client
@@ -133,6 +133,12 @@ SHELL_ONLY_PAGES: Dict[str, str] = {
 }
 
 
+# A page that differs from its saved hash is downloaded a second time after this many seconds. It is
+# reported only if the second download agrees with the first. (A page that gave a different text
+# once and then went back to normal was seen on the first GitHub Actions run, 25 Dec 2026.)
+RECHECK_WAIT_SECONDS = 20
+
+
 def _load_baseline(raw: Optional[str]) -> Optional[Dict[str, str]]:
     """live_hash holds a JSON map {page url: hash}. An old single hash (or nothing) means no baseline."""
     if not raw:
@@ -142,6 +148,46 @@ def _load_baseline(raw: Optional[str]) -> Optional[Dict[str, str]]:
     except ValueError:
         return None
     return data if isinstance(data, dict) else None
+
+
+def _short(doc) -> str:
+    return f"{len(doc.text)} characters, hash {doc.content_hash[:10]}"
+
+
+async def _read_page(dept: str, url: str, saved: Optional[str]) -> Tuple[str, Optional[str]]:
+    """Download one page and decide what it says. Returns (state, hash).
+
+    States: failed (could not download), same (matches the saved hash), flicker (differed once, then
+    matched again), new (no saved hash, two downloads agree, hash can be saved), changed (differs
+    from the saved hash and a second download agrees), unstable (two downloads disagree, nothing
+    can be trusted). Every download is logged with its length and short hash, so a doubtful case
+    can be explained afterwards.
+    """
+    first, err = await fetch_and_parse_url(url)
+    if err or first is None:
+        logger.warning("[%s] NOT checked today: %s (%s). Existing chunks preserved.", dept, url, err)
+        return "failed", None
+    logger.info("[%s] Downloaded %s: %s", dept, url, _short(first))
+    if saved is not None and first.content_hash == saved:
+        return "same", saved
+
+    # Different from the saved hash, or nothing saved yet: ask again before trusting it.
+    await asyncio.sleep(RECHECK_WAIT_SECONDS)
+    second, err = await fetch_and_parse_url(url)
+    if err or second is None:
+        logger.warning("[%s] NOT checked today: second download of %s failed (%s).", dept, url, err)
+        return "failed", None
+    logger.info("[%s] Downloaded again %s: %s", dept, url, _short(second))
+    if second.content_hash == first.content_hash:
+        return ("new" if saved is None else "changed"), second.content_hash
+    if saved is not None and second.content_hash == saved:
+        logger.info("[%s] %s gave a different text once, then matched the saved hash again. Not a change.", dept, url)
+        return "flicker", saved
+    logger.warning(
+        "[%s] %s gave different text on two downloads %d s apart (%s, then %s). Nothing saved or reported.",
+        dept, url, RECHECK_WAIT_SECONDS, _short(first), _short(second),
+    )
+    return "unstable", None
 
 
 async def check_live_sources() -> None:
@@ -165,46 +211,43 @@ async def check_live_sources() -> None:
     for row in res.data or []:
         dept = row["department_slug"]
         urls = LIVE_WATCH.get(dept) or [row["source_url"]]
-        pages: Dict[str, str] = {}
-        failed: List[str] = []
-        for url in urls:
-            doc, err = await fetch_and_parse_url(url)
-            if err or doc is None:
-                failed.append(url)
-                logger.warning("[%s] NOT checked today: %s (%s). Existing chunks preserved.", dept, url, err)
-            else:
-                pages[url] = doc.content_hash
-        if not pages:
-            not_full.append(dept)
-            continue
-
         # Compare each page with the LIVE hash we saved earlier, not with the curated Markdown hash
         # (those two texts are never the same, so that always looked like drift).
         baseline = _load_baseline(row.get("live_hash"))
+        merged: Dict[str, str] = dict(baseline or {})
         changed: List[str] = []
-        if baseline is None:
-            merged = dict(pages)
-            logger.info("[%s] Saved first live baseline for %d page(s).", dept, len(pages))
-        else:
-            merged = dict(baseline)
-            for url, h in pages.items():
-                if url not in baseline:
-                    merged[url] = h
-                    logger.info("[%s] Saved first baseline for a new page: %s", dept, url)
-                elif baseline[url] != h:
-                    changed.append(url)
-        if merged != baseline:
+        failed: List[str] = []
+        unstable: List[str] = []
+        read = 0
+        for url in urls:
+            state, digest = await _read_page(dept, url, (baseline or {}).get(url))
+            if state == "failed":
+                failed.append(url)
+                continue
+            read += 1
+            if state == "unstable":
+                unstable.append(url)
+            elif state == "changed":
+                changed.append(url)
+            elif state == "new":
+                merged[url] = digest
+                logger.info("[%s] Saved first baseline for %s.", dept, url)
+        if not read:
+            not_full.append(dept)
+            continue
+
+        if merged != (baseline or {}) or baseline is None:
             try:
                 sb.table("documents").update({"live_hash": json.dumps(merged, sort_keys=True)}).eq("id", row["id"]).execute()
             except Exception as exc:
                 logger.warning("[%s] Could not save live_hash (run migration 002?): %s", dept, exc)
 
         shell_note = SHELL_ONLY_PAGES.get(dept)
-        if not failed and not shell_note:  # only a complete, readable check moves the "last checked" date
+        if not failed and not unstable and not shell_note:  # only a complete, readable check moves the date
             sb.table("documents").update({"last_checked_at": now_iso}).eq("id", row["id"]).execute()
 
         if changed:
-            logger.info("[%s] Drift detected at %s! Flagging for Admin review.", dept, ", ".join(changed))
+            logger.info("[%s] Drift detected at %s (confirmed by a second download). Flagging for Admin review.", dept, ", ".join(changed))
             already = (
                 sb.table("outdated_reports")
                 .select("id")
@@ -221,13 +264,14 @@ async def check_live_sources() -> None:
                         "department_slug": dept,
                         "reported_source_url": changed[0],
                         "issue_type": "drift_detected",
-                        "user_note": "Daily check detected a SHA-256 change on: " + ", ".join(changed),
+                        "user_note": "Daily check detected a SHA-256 change, confirmed by a second download, on: " + ", ".join(changed),
                         "status": "open",
                     }
                 ).execute()
             not_full.append(dept)
-        elif failed:
-            logger.info("[%s] No change on %d of %d page(s); the others could NOT be checked.", dept, len(pages), len(urls))
+        elif failed or unstable:
+            logger.info("[%s] No confirmed change, but %d of %d page(s) could NOT be checked (%d failed, %d unstable).",
+                        dept, len(failed) + len(unstable), len(urls), len(failed), len(unstable))
             not_full.append(dept)
         elif shell_note:
             logger.info("[%s] Page reachable and unchanged, but %s. Check it by hand.", dept, shell_note)
