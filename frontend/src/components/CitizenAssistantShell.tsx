@@ -11,7 +11,6 @@ import {
   fetchSearchHistory,
 } from "@/lib/api";
 import { MOCK_OFFICIAL_SOURCES } from "@/lib/mock-data";
-import { supabase } from "@/lib/supabase";
 import type {
   AskResponse,
   ChatThread,
@@ -22,7 +21,6 @@ import type {
   SimulatedApiScenario,
 } from "@/lib/types";
 import { AnswerCard } from "./AnswerCard";
-import { AuthModal } from "./AuthModal";
 import { ChatSidebar } from "./ChatSidebar";
 import { ColdStartLoader } from "./ColdStartLoader";
 import { DevStateSimulator } from "./DevStateSimulator";
@@ -57,7 +55,6 @@ export function CitizenAssistantShell() {
   const [sources, setSources] = useState<OfficialSource[]>(MOCK_OFFICIAL_SOURCES);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
-  const [authOpen, setAuthOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [sidebarDesktopOpen, setSidebarDesktopOpen] = useState(true);
   const [sidebarMobileOpen, setSidebarMobileOpen] = useState(false);
@@ -78,32 +75,9 @@ export function CitizenAssistantShell() {
       return `anon_${Date.now().toString(36)}`;
     }
   });
-  const [accessToken, setAccessToken] = useState<string | undefined>(undefined);
-  const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [isAdmin, setIsAdmin] = useState(false);
   const [scenario, setScenario] = useState<SimulatedApiScenario>("auto");
 
   const resultsRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => {
-      const sess = data.session;
-      setAccessToken(sess?.access_token);
-      setUserEmail(sess?.user?.email ?? null);
-      const role = sess?.user?.app_metadata?.role || sess?.user?.user_metadata?.role;
-      setIsAdmin(role === "admin");
-    });
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, sess) => {
-      setAccessToken(sess?.access_token);
-      setUserEmail(sess?.user?.email ?? null);
-      const role = sess?.user?.app_metadata?.role || sess?.user?.user_metadata?.role;
-      setIsAdmin(role === "admin");
-    });
-    return () => {
-      sub.subscription.unsubscribe();
-    };
-  }, []);
 
   useEffect(() => {
     let active = true;
@@ -121,10 +95,12 @@ export function CitizenAssistantShell() {
     };
   }, []);
 
+  // Chat history for this browser only (no account). Saved on this device and
+  // matched to the anonymous session id the backend already stores.
   useEffect(() => {
-    if (!accessToken || !userEmail) return;
+    if (!sessionId) return;
     let active = true;
-    const storageKey = `govguide-threads:${userEmail}`;
+    const storageKey = `govguide-threads:${sessionId}`;
     try {
       const raw = localStorage.getItem(storageKey);
       if (raw) {
@@ -139,7 +115,7 @@ export function CitizenAssistantShell() {
       // Ignore storage parse error
     }
 
-    fetchSearchHistory(undefined, accessToken)
+    fetchSearchHistory(sessionId)
       .then((res) => {
         if (!active) return;
         setHistoryItems(res.items);
@@ -164,7 +140,7 @@ export function CitizenAssistantShell() {
     return () => {
       active = false;
     };
-  }, [accessToken, userEmail]);
+  }, [sessionId]);
 
   const executeQuery = async (
     queryText: string,
@@ -181,8 +157,7 @@ export function CitizenAssistantShell() {
           service_category: category,
           session_id: sessionId || undefined,
         },
-        scenario,
-        accessToken
+        scenario
       );
       const newTurn: ChatTurn = {
         id: `turn_${Date.now()}_${chatTurns.length}`,
@@ -221,10 +196,10 @@ export function CitizenAssistantShell() {
             ...prev,
           ];
         }
-        if (userEmail) {
+        if (sessionId) {
           try {
             localStorage.setItem(
-              `govguide-threads:${userEmail}`,
+              `govguide-threads:${sessionId}`,
               JSON.stringify(updated.slice(0, 50))
             );
           } catch {
@@ -235,8 +210,8 @@ export function CitizenAssistantShell() {
       });
 
       setQueryRunId((n) => n + 1);
-      if (accessToken) {
-        fetchSearchHistory(undefined, accessToken)
+      if (sessionId) {
+        fetchSearchHistory(sessionId)
           .then((hist) => setHistoryItems(hist.items))
           .catch(() => {});
       }
@@ -272,34 +247,18 @@ export function CitizenAssistantShell() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleSignOut = async () => {
-    if (supabase) {
-      await supabase.auth.signOut();
-    }
-    setAccessToken(undefined);
-    setUserEmail(null);
-    setIsAdmin(false);
-    setHistoryItems([]);
-    setThreads([]);
-    setActiveChatId(null);
-    handleResetHome();
-  };
-
   const activeSourceCount = sources.filter((s) => s.status === "active").length;
-  const visibleHistoryItems = accessToken ? historyItems : [];
-  const visibleThreads = accessToken ? threads : [];
-  const inActiveChat = Boolean(userEmail && (chatTurns.length > 0 || isLoading));
+  const inActiveChat = chatTurns.length > 0 || isLoading;
 
   return (
     <MotionConfig reducedMotion="user">
       <div className="flex h-screen overflow-hidden bg-background">
-        {Boolean(userEmail) && (
-          <ChatSidebar
+        <ChatSidebar
             openDesktop={sidebarDesktopOpen}
             openMobile={sidebarMobileOpen}
             onCloseMobile={() => setSidebarMobileOpen(false)}
             onToggleDesktop={() => setSidebarDesktopOpen((v) => !v)}
-            threads={visibleThreads}
+            threads={threads}
             historyLoading={historyLoading}
             activeChatId={activeChatId}
             onNewChat={handleResetHome}
@@ -313,12 +272,7 @@ export function CitizenAssistantShell() {
               setApiError(null);
               setQueryRunId((n) => n + 1);
             }}
-            userEmail={userEmail}
-            isAdmin={isAdmin}
-            onOpenAuth={() => setAuthOpen(true)}
-            onSignOut={handleSignOut}
           />
-        )}
 
         <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
           <Header
@@ -332,9 +286,6 @@ export function CitizenAssistantShell() {
                 setSidebarMobileOpen((v) => !v);
               }
             }}
-            isLoggedIn={Boolean(userEmail)}
-            onOpenAuth={() => setAuthOpen(true)}
-            isAdmin={isAdmin}
             onResetHome={handleResetHome}
           />
           <div className="no-print">
@@ -364,42 +315,14 @@ export function CitizenAssistantShell() {
               dates — without searching confusing portals.
             </p>
 
-            {/* Role-Aware CTA: Landing Sign-In for Guests vs Quick Status for Logged-In */}
             <div className="pt-2">
-              {!userEmail ? (
-                <div className="flex flex-wrap items-center justify-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setAuthOpen(true)}
-                    className="min-h-11 cursor-pointer rounded-xl bg-accent px-6 text-sm font-bold text-accent-foreground shadow-sm transition-colors hover:bg-accent-hover"
-                  >
-                    Sign In / Create Account to Ask AI
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSourcesOpen(true)}
-                    className="min-h-11 cursor-pointer rounded-xl border border-border-strong bg-surface px-5 text-sm font-semibold text-foreground transition-colors hover:bg-surface-muted"
-                  >
-                    Browse {activeSourceCount} Official Portals
-                  </button>
-                </div>
-              ) : isAdmin ? (
-                <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-border bg-surface/90 px-3.5 py-2 text-xs shadow-xs">
-                  <span className="text-muted-foreground">
-                    Admin session active (
-                    <strong className="font-semibold text-foreground">
-                      {userEmail}
-                    </strong>
-                    )
-                  </span>
-                  <Link
-                    href="/admin"
-                    className="rounded-lg bg-accent px-2.5 py-1 font-bold text-accent-foreground transition-colors hover:bg-accent-hover"
-                  >
-                    Open Admin Console
-                  </Link>
-                </div>
-              ) : null}
+              <button
+                type="button"
+                onClick={() => setSourcesOpen(true)}
+                className="min-h-11 cursor-pointer rounded-xl border border-border-strong bg-surface px-5 text-sm font-semibold text-foreground transition-colors hover:bg-surface-muted"
+              >
+                Browse {activeSourceCount} Official Portals
+              </button>
             </div>
           </section>
           )}
@@ -410,20 +333,17 @@ export function CitizenAssistantShell() {
               <ServiceCardsGrid
                 selectedService={selectedService}
                 onSelectService={setSelectedService}
-                isLoggedIn={Boolean(userEmail)}
                 onSelectSubService={(subQuery, cat) => {
                   setSelectedService(cat);
                   setQuery(subQuery);
                   executeQuery(subQuery, cat);
                 }}
-                onOpenAuth={() => setAuthOpen(true)}
               />
             </div>
           )}
 
-          {/* AI Query Bar & Multi-Turn Chat Thread (Unlocked After User Login) */}
-          {userEmail && (
-            <>
+          {/* AI Query Bar & Multi-Turn Chat Thread (open to everyone, no login) */}
+          <>
               {chatTurns.length === 0 && (
                 <section aria-label="Ask GovGuide search" className="no-print">
                   <SmartSearchBar
@@ -507,8 +427,7 @@ export function CitizenAssistantShell() {
                   />
                 </section>
               )}
-            </>
-          )}
+          </>
 
           {/* Compact Trust Pillars Footer Note (shown before first search to avoid empty space) */}
           {chatTurns.length === 0 && !isLoading && !apiError && (
@@ -570,12 +489,6 @@ export function CitizenAssistantShell() {
                 View {sources.length} Official Sources
               </button>
               <Link
-                href="/login"
-                className="font-semibold text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-              >
-                Citizen / Admin Login
-              </Link>
-              <Link
                 href="/admin"
                 className="font-semibold text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
               >
@@ -601,10 +514,8 @@ export function CitizenAssistantShell() {
         <SearchHistoryDrawer
           open={historyOpen}
           onOpenChange={setHistoryOpen}
-          items={visibleHistoryItems}
+          items={historyItems}
           loading={historyLoading}
-          userEmail={userEmail}
-          onOpenAuth={() => setAuthOpen(true)}
           onSelectHistory={(item) => {
             setQuery("");
             setLastSubmittedQuery(item.query_text);
@@ -615,8 +526,6 @@ export function CitizenAssistantShell() {
             setQueryRunId((n) => n + 1);
           }}
         />
-
-        <AuthModal open={authOpen} onOpenChange={setAuthOpen} />
 
         <DevStateSimulator scenario={scenario} onChangeScenario={setScenario} />
         </div>

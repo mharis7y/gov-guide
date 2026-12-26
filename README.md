@@ -19,7 +19,7 @@ A zero-cost ($0/month), source-verified hybrid RAG web application helping Pakis
 
 | Layer | Technology | Responsibility |
 | :--- | :--- | :--- |
-| **Frontend UI** | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS, Motion, Radix Dialog | Public service showcase, unified Citizen/Admin login, ChatGPT-style history sidebar, interactive checklists, and Admin CMS (`/admin`). |
+| **Frontend UI** | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS, Motion, Radix Dialog | Public service showcase (no citizen login), ChatGPT-style history sidebar saved on the device, interactive checklists, and Admin CMS (`/admin`). |
 | **Backend API** | FastAPI (Python 3.11+), Pydantic v2, `slowapi`, PyJWT | Citizen Q&A (`/api/query`), Search History (`/api/history`), Outdated Reports (`/api/report-outdated`), and RBAC Admin CMS (`/api/admin/*`). |
 | **Hybrid Retrieval** | Supabase `pgvector` (768-dim HNSW Cosine) + `rank-bm25` + RRF | Pre-filtered `status = 'active'` dense + lexical search fused via Reciprocal Rank Fusion. |
 | **Embeddings** | Google `gemini-embedding-001` (768-dim). Optional OpenRouter `text-embedding-3-small` fallback, **off by default** (`OPENROUTER_EMBEDDING_FALLBACK=true` turns it on; vectors from different models cannot be compared) | Zero local ML RAM footprint (<150 MB total backend RAM). |
@@ -32,7 +32,7 @@ A zero-cost ($0/month), source-verified hybrid RAG web application helping Pakis
 ## Security, Privacy & Role Separation
 
 - **Dual-Layer PII Guardrail**: Client and server regex filters block 13-digit CNIC numbers, passport numbers, and OTP codes (`HTTP 400`) before reaching any LLM, cache, or log.
-- **Citizen Access**: Public visitors can browse all 4 departments and their sub-services without logging in. Signing in (Email/Password or **Google OAuth** via Supabase) unlocks the AI Query Bar and synced Search History.
+- **Citizen Access**: No account and no login. Anyone can browse all 4 departments and ask questions right away. Chat history is kept in the browser on that device only (plus an anonymous session id).
 - **Admin Access (`/admin`)**: Protected by fixed Administrator credentials (`ADMIN_USERNAME` / `ADMIN_PASSWORD` in `backend/.env`, `POST /api/admin/login`) with **no Google OAuth** and **no public sign-up**. Standard citizen tokens receive `HTTP 403` on all `/api/admin/*` routes.
 
 ---
@@ -70,7 +70,7 @@ gov-guide/
 
 ### 1. Clone & Configure Supabase
 1. Run [backend/app/db/schema.sql](backend/app/db/schema.sql) in your **Supabase SQL Editor** (enables `pgvector`, creates all 7 tables + `match_active_chunks` RPC, and seeds the 4 departments). On a database that already exists, run [supabase/migrations/002_documents_live_hash.sql](supabase/migrations/002_documents_live_hash.sql) instead (it adds `documents.live_hash` for the daily check; safe to run twice).
-2. In **Supabase Dashboard → Authentication → Providers**, enable **Email** and **Google** (add your Google OAuth Client ID/Secret and callback URL `https://<project-ref>.supabase.co/auth/v1/callback`).
+2. Citizens do not log in, so you do not need to enable any sign-in provider in Supabase.
 
 ### 2. Backend Setup & Seed
 
@@ -91,13 +91,13 @@ Copy-Item .env.example .env   # Fill in Supabase, Groq, Gemini, OpenRouter, and 
 ```powershell
 cd frontend
 npm install
-# Create .env.local with NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-# NEXT_PUBLIC_API_MODE=live, NEXT_PUBLIC_API_URL=http://localhost:8000
+# Create .env.local with NEXT_PUBLIC_API_MODE=live, NEXT_PUBLIC_API_URL=http://localhost:8000
+# (the frontend no longer needs the Supabase keys)
 npm run dev
 ```
 
 - Citizen Portal: `http://localhost:3000`
-- Login Page: `http://localhost:3000/login`
+- `http://localhost:3000/login` only redirects to the admin sign-in (there is no citizen login)
 - Admin Console: `http://localhost:3000/admin`
 
 ### 4. Automated QA Verification

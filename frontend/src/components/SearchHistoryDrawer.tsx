@@ -16,8 +16,6 @@ interface SearchHistoryDrawerProps {
   onOpenChange: (open: boolean) => void;
   items: SearchHistoryItem[];
   loading: boolean;
-  userEmail?: string | null;
-  onOpenAuth?: () => void;
   onSelectHistory: (item: SearchHistoryItem) => void;
 }
 
@@ -26,8 +24,6 @@ export function SearchHistoryDrawer({
   onOpenChange,
   items,
   loading,
-  userEmail,
-  onOpenAuth,
   onSelectHistory,
 }: SearchHistoryDrawerProps) {
   return (
@@ -61,30 +57,9 @@ export function SearchHistoryDrawer({
           </div>
 
           <div className="border-b border-border bg-surface-muted/50 px-5 py-3 text-xs">
-            {userEmail ? (
-              <p className="text-muted-foreground">
-                Synced to account:{" "}
-                <strong className="font-semibold text-foreground">{userEmail}</strong>
-              </p>
-            ) : (
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-muted-foreground">
-                  Guest session — sign in to sync history across devices
-                </span>
-                {onOpenAuth && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onOpenChange(false);
-                      onOpenAuth();
-                    }}
-                    className="shrink-0 cursor-pointer rounded-lg bg-accent px-2.5 py-1 font-bold text-accent-foreground hover:bg-accent-hover"
-                  >
-                    Sign In
-                  </button>
-                )}
-              </div>
-            )}
+            <p className="text-muted-foreground">
+              No account needed. History is saved for this browser only.
+            </p>
           </div>
 
           <div className="flex-1 space-y-3 overflow-y-auto p-5">
