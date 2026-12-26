@@ -438,11 +438,11 @@ export function CitizenAssistantShell() {
               {[
                 {
                   title: "Official Portals Only",
-                  body: "Strictly grounded in active NADRA, DGIP, Excise, and e-Khidmat guides — never social media rumors.",
+                  body: "Strictly grounded in active NADRA, DGIP Passport, KP Excise, and KP CFC / e-Domicile guides — never social media rumors.",
                 },
                 {
-                  title: "Zero Personal Data Stored",
-                  body: "Automatic client & server filters block CNIC, Passport, and OTP inputs before they leave your screen.",
+                  title: "Personal IDs Blocked",
+                  body: "Automatic client & server filters block CNIC, Passport, phone, and OTP inputs before they leave your screen.",
                 },
                 {
                   title: "Daily Verification Checks",

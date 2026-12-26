@@ -77,3 +77,42 @@ test("mock matcher returns grounded response with mandatory citations for all 4 
     assert.match(res.last_verified, /^\d{4}-\d{2}-\d{2}$/);
   }
 });
+
+test("blocks CNIC numbers written with spaces", () => {
+  for (const text of ["my cnic 35202 1234567 1", "CNIC 35202 - 1234567 - 1"]) {
+    const res = scanForPII(text);
+    assert.equal(res.blocked, true, text);
+    assert.equal(res.detectedType, "cnic");
+  }
+});
+
+test("blocks Pakistani mobile numbers", () => {
+  for (const text of [
+    "call me on 03001234567",
+    "0300-1234567",
+    "+92 300 1234567",
+    "+923001234567",
+    "0092 300 1234567",
+  ]) {
+    const res = scanForPII(text);
+    assert.equal(res.blocked, true, text);
+    assert.equal(res.detectedType, "phone");
+  }
+});
+
+test("does not block normal fee and number questions", () => {
+  for (const text of [
+    "What is the fee Rs 12500 for a 36 page 5 year passport?",
+    "token tax for a 1600 cc car in 2026",
+    "NADRA helpline 1777",
+    "Section 231B rate 6% for 1801 to 2000 cc",
+  ]) {
+    assert.equal(scanForPII(text).blocked, false, text);
+  }
+});
+
+test("stripPIIFromQuery removes a phone number and keeps the question", () => {
+  const out = stripPIIFromQuery("How do I renew my passport? call 0300-1234567");
+  assert.equal(scanForPII(out).blocked, false);
+  assert.match(out, /renew my passport/);
+});
