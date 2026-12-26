@@ -147,14 +147,27 @@ FEE = "https://www.nadra.gov.pk/feeStructure"
 STEPS = "https://www.nadra.gov.pk/identityDocument/cnic"
 
 
+@pytest.fixture(autouse=True)
+def _no_waiting(monkeypatch):
+    monkeypatch.setattr(sync_job, "RECHECK_WAIT_SECONDS", 0)
+
+
 def _live(monkeypatch, sb, hashes, blocked=()):
-    """hashes: {url: hash}; urls in `blocked` fail like a 403."""
+    """hashes: {url: hash}, or {url: [first, second, ...]} for a page that answers differently each time
+    (the last value repeats). urls in `blocked` fail like a 403. Returns the list of downloaded urls."""
+    seen = []
+
     async def fake_fetch(url):
+        seen.append(url)
         if url in blocked:
             return None, "HTTP 403"
-        return ParsedDocument(title="t", text="x", content_hash=hashes[url], source_url=url, source_mode="live_html"), None
+        value = hashes[url]
+        if isinstance(value, list):
+            value = value.pop(0) if len(value) > 1 else value[0]
+        return ParsedDocument(title="t", text="x" * 10, content_hash=value, source_url=url, source_mode="live_html"), None
     monkeypatch.setattr(sync_job, "get_supabase_client", lambda: sb)
     monkeypatch.setattr(sync_job, "fetch_and_parse_url", fake_fetch)
+    return seen
 
 
 def _doc_db(live_hash, dept="nadra"):
@@ -236,3 +249,74 @@ def test_javascript_shell_page_does_not_move_last_checked(monkeypatch, caplog):
         asyncio.run(sync_job.check_live_sources())
     assert sb.tables["documents"][0]["last_checked_at"] == "old"
     assert "NOT detected" in caplog.text and "Verified unchanged" not in caplog.text
+
+
+# ---------- a page that answers differently once (seen on the first GitHub Actions run) ----------
+def test_unchanged_page_is_downloaded_only_once(monkeypatch):
+    sb = _doc_db(json.dumps({FEE: "a", STEPS: "b"}))
+    seen = _live(monkeypatch, sb, {FEE: "a", STEPS: "b"})
+    asyncio.run(sync_job.check_live_sources())
+    assert seen == [FEE, STEPS]
+
+
+def test_page_that_differs_once_and_then_matches_again_is_not_a_change(monkeypatch, caplog):
+    sb = _doc_db(json.dumps({FEE: "a", STEPS: "b"}))
+    seen = _live(monkeypatch, sb, {FEE: ["bad", "a"], STEPS: "b"})
+    with caplog.at_level("INFO"):
+        asyncio.run(sync_job.check_live_sources())
+    assert seen.count(FEE) == 2
+    assert sb.tables.get("outdated_reports", []) == []
+    assert _saved(sb) == {FEE: "a", STEPS: "b"}
+    assert "Not a change" in caplog.text and "Verified unchanged" in caplog.text
+    assert sb.tables["documents"][0]["last_checked_at"] != "old"
+
+
+def test_change_is_reported_only_when_the_second_download_agrees(monkeypatch):
+    sb = _doc_db(json.dumps({FEE: "a", STEPS: "b"}))
+    _live(monkeypatch, sb, {FEE: ["new", "new"], STEPS: "b"})
+    asyncio.run(sync_job.check_live_sources())
+    reports = sb.tables["outdated_reports"]
+    assert len(reports) == 1 and "second download" in reports[0]["user_note"] and FEE in reports[0]["user_note"]
+
+
+def test_two_different_answers_are_not_reported_and_the_baseline_is_kept(monkeypatch, caplog):
+    sb = _doc_db(json.dumps({FEE: "a", STEPS: "b"}))
+    _live(monkeypatch, sb, {FEE: ["x1", "x2"], STEPS: "b"})
+    with caplog.at_level("INFO"):
+        asyncio.run(sync_job.check_live_sources())
+    assert sb.tables.get("outdated_reports", []) == []
+    assert _saved(sb) == {FEE: "a", STEPS: "b"}
+    assert sb.tables["documents"][0]["last_checked_at"] == "old"          # not a complete check
+    assert "different text on two downloads" in caplog.text
+    assert "characters, hash" in caplog.text                              # lengths and short hashes are logged
+    assert "Not fully checked: ['nadra']" in caplog.text
+
+
+def test_failed_second_download_counts_as_not_checked(monkeypatch):
+    sb = _doc_db(json.dumps({FEE: "a", STEPS: "b"}))
+    state = {"n": 0}
+
+    async def flaky(url):
+        state["n"] += 1
+        if url == FEE and state["n"] > 1 and state.get("first_done"):
+            return None, "HTTP 503"
+        if url == FEE:
+            state["first_done"] = True
+            return ParsedDocument(title="t", text="x", content_hash="other", source_url=url, source_mode="live_html"), None
+        return ParsedDocument(title="t", text="x", content_hash="b", source_url=url, source_mode="live_html"), None
+    monkeypatch.setattr(sync_job, "get_supabase_client", lambda: sb)
+    monkeypatch.setattr(sync_job, "fetch_and_parse_url", flaky)
+    asyncio.run(sync_job.check_live_sources())
+    assert sb.tables.get("outdated_reports", []) == []
+    assert sb.tables["documents"][0]["last_checked_at"] == "old"
+
+
+def test_first_baseline_needs_two_matching_downloads(monkeypatch):
+    sb = _doc_db(None)
+    _live(monkeypatch, sb, {FEE: ["bad", "good"], STEPS: "b"})
+    asyncio.run(sync_job.check_live_sources())
+    assert _saved(sb) == {STEPS: "b"}                      # the unstable page gets no baseline today
+    sb2 = _doc_db(None)
+    _live(monkeypatch, sb2, {FEE: ["good", "good"], STEPS: "b"})
+    asyncio.run(sync_job.check_live_sources())
+    assert _saved(sb2) == {FEE: "good", STEPS: "b"}
