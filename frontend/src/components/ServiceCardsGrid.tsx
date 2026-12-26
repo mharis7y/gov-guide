@@ -20,9 +20,7 @@ import { Spotlight } from "./ui/spotlight";
 interface ServiceCardsGridProps {
   selectedService: ServiceCategory | null;
   onSelectService: (category: ServiceCategory | null) => void;
-  isLoggedIn?: boolean;
   onSelectSubService?: (query: string, category: ServiceCategory) => void;
-  onOpenAuth?: () => void;
 }
 
 const SERVICE_ICONS: Record<
@@ -43,9 +41,7 @@ const SERVICE_ICONS: Record<
 export function ServiceCardsGrid({
   selectedService,
   onSelectService,
-  isLoggedIn = false,
   onSelectSubService,
-  onOpenAuth,
 }: ServiceCardsGridProps) {
   const activeMeta = selectedService ? SERVICE_MAP[selectedService] : null;
 
@@ -196,10 +192,8 @@ export function ServiceCardsGrid({
                   key={sub.title}
                   type="button"
                   onClick={() => {
-                    if (isLoggedIn && onSelectSubService) {
+                    if (onSelectSubService) {
                       onSelectSubService(sub.sampleQuery, activeMeta.id);
-                    } else if (onOpenAuth) {
-                      onOpenAuth();
                     }
                   }}
                   className="group flex cursor-pointer flex-col justify-between rounded-xl border border-border bg-background/70 p-3.5 text-left transition-all hover:border-accent/60 hover:bg-accent-soft/25"
@@ -221,7 +215,7 @@ export function ServiceCardsGrid({
                     </p>
                   </div>
                   <span className="mt-2.5 font-mono text-[10px] font-semibold text-accent">
-                    {isLoggedIn ? "Ask AI for checklist →" : "Sign in to get AI checklist →"}
+                    Ask AI for checklist →
                   </span>
                 </button>
               ))}

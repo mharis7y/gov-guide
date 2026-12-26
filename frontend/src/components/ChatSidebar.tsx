@@ -4,15 +4,10 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ChatCircleText,
-  GearSix,
-  LockSimple,
   MagnifyingGlass,
   Plus,
   ShieldCheck,
   SidebarSimple,
-  SignIn,
-  SignOut,
-  UserCircle,
   X,
 } from "@phosphor-icons/react";
 import type { ChatThread } from "@/lib/types";
@@ -28,10 +23,6 @@ interface ChatSidebarProps {
   activeChatId: string | null;
   onNewChat: () => void;
   onSelectThread: (thread: ChatThread) => void;
-  userEmail: string | null;
-  isAdmin: boolean;
-  onOpenAuth: () => void;
-  onSignOut: () => void;
 }
 
 export function ChatSidebar({
@@ -44,10 +35,6 @@ export function ChatSidebar({
   activeChatId,
   onNewChat,
   onSelectThread,
-  userEmail,
-  isAdmin,
-  onOpenAuth,
-  onSignOut,
 }: ChatSidebarProps) {
   const [filterText, setFilterText] = useState("");
 
@@ -130,34 +117,8 @@ export function ChatSidebar({
         </div>
       </div>
 
-      {/* Scrollable History List (Only visible when signed in) */}
+      {/* Scrollable History List  */}
       <div className="flex-1 space-y-1.5 overflow-y-auto p-3">
-        {!userEmail ? (
-          <div className="mt-2 rounded-2xl border border-dashed border-border bg-background/60 p-4 text-center">
-            <LockSimple
-              size={24}
-              weight="duotone"
-              className="mx-auto mb-2 text-accent"
-              aria-hidden="true"
-            />
-            <p className="text-xs font-bold text-foreground">
-              History Locked in Guest Mode
-            </p>
-            <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-              You can ask any government procedure question freely. Sign in to save and search your history.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                onOpenAuth();
-                onCloseMobile();
-              }}
-              className="mt-3 min-h-9 w-full cursor-pointer rounded-xl bg-accent px-3 text-xs font-bold text-accent-foreground hover:bg-accent-hover"
-            >
-              Sign In to Unlock
-            </button>
-          </div>
-        ) : (
           <>
             <div className="flex items-center justify-between px-1.5 pb-1">
               <span className="font-mono text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
@@ -228,70 +189,13 @@ export function ChatSidebar({
               })
             )}
           </>
-        )}
       </div>
 
-      {/* Bottom Account & Admin Footer */}
-      <div className="space-y-2 border-t border-border bg-surface-muted/35 p-3">
-        {isAdmin && (
-          <Link
-            href="/admin"
-            className="flex min-h-9 w-full items-center justify-between rounded-xl border border-accent/35 bg-accent-soft px-3 text-xs font-bold text-accent transition-colors hover:bg-accent hover:text-accent-foreground"
-          >
-            <span className="flex items-center gap-2">
-              <GearSix size={15} weight="bold" aria-hidden="true" />
-              <span>Admin Console</span>
-            </span>
-            <span className="font-mono text-[10px] uppercase">RBAC</span>
-          </Link>
-        )}
-
-        {userEmail ? (
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface px-2.5 py-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <UserCircle
-                size={22}
-                weight="duotone"
-                className="shrink-0 text-accent"
-                aria-hidden="true"
-              />
-              <div className="min-w-0">
-                <p className="truncate text-xs font-semibold text-foreground">
-                  {userEmail}
-                </p>
-                <p className="font-mono text-[10px] text-muted-foreground uppercase">
-                  {isAdmin ? "Admin" : "Citizen"}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={onSignOut}
-              title="Sign out"
-              aria-label="Sign out"
-              className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-danger-soft hover:text-danger"
-            >
-              <SignOut size={16} weight="bold" />
-            </button>
-          </div>
-        ) : (
-          <div className="space-y-1.5">
-            <button
-              type="button"
-              onClick={onOpenAuth}
-              className="flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-border-strong bg-surface px-3 text-xs font-bold text-foreground transition-colors hover:bg-surface-muted"
-            >
-              <SignIn size={15} weight="bold" aria-hidden="true" />
-              <span>Sign In / Google</span>
-            </button>
-            <div className="flex items-center justify-between px-1 text-[11px] text-muted-foreground">
-              <span>Guest mode active</span>
-              <Link href="/login" className="font-semibold text-accent hover:underline">
-                Full Login
-              </Link>
-            </div>
-          </div>
-        )}
+      {/* Bottom note: no account, history stays on this device */}
+      <div className="border-t border-border bg-surface-muted/35 p-3">
+        <p className="px-1 text-[11px] leading-relaxed text-muted-foreground">
+          No account needed. Your history is saved on this device only.
+        </p>
       </div>
     </div>
   );
