@@ -1,72 +1,154 @@
-# GovGuide RAG — Citizen Government Services Assistant
+<div align="center">
 
-A zero-cost ($0/month), source-verified hybrid RAG web application helping Pakistani citizens complete essential government paperwork accurately on their first visit. Every answer is grounded strictly in active official government guides and includes step-by-step instructions, conditional document checklists (`Priority 1` + `OR Fallback`), clickable official portal citations, a visible **Last Verified** date, and one-click **Outdated Info Reporting**.
+# GovGuide
+
+**Get government paperwork right on your first visit.**
+
+A source-verified AI assistant for CNIC, passport, vehicle and domicile procedures in Pakistan.
+
+### [🌐 Visit the live app](https://gov-guide.onrender.com)
+
+![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=nextdotjs)
+![React](https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-Python_3.11-009688?logo=fastapi&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-pgvector-3ecf8e?logo=supabase&logoColor=white)
+![Render](https://img.shields.io/badge/Hosted_on-Render-46e3b7?logo=render&logoColor=black)
+
+[Live app](https://gov-guide.onrender.com) · [API health](https://govguide-w6sm.onrender.com/api/health) · [API docs](https://govguide-w6sm.onrender.com/docs)
+
+</div>
+
+> The app runs on Render's free tier. After a quiet period, the first request can take up to a minute while the server wakes up.
+
+![GovGuide home page](docs/assets/home.png)
 
 ---
 
-## Core Services & Jurisdictions
+## Why GovGuide
 
-| Department Slug | Service Domain | Authority | Jurisdiction | Official Portal |
+Government procedures are spread across several portals, and a missing document often means a second trip. GovGuide answers from curated guides built on official pages, shows where each answer came from, and shows when the information was last verified.
+
+## Services
+
+| Service | What you can ask about | Authority | Coverage | Official portal |
 | :--- | :--- | :--- | :--- | :--- |
-| `nadra` | **CNIC & NICOP Services** | NADRA | Federal (Pakistan) | [nadra.gov.pk](https://www.nadra.gov.pk/identityDocument/cnic) |
-| `dgip_passport` | **Passport & Online Renewal** | DGIP | Federal (Pakistan) | [dgip.gov.pk](https://dgip.gov.pk/eServices/online-passport.php) |
-| `vehicle_traffic` | **Vehicle Registration & Token Tax** | KP Excise & Taxation | Khyber Pakhtunkhwa | [kpexcise.gov.pk](https://www.kpexcise.gov.pk/new/mvtax/) |
-| `domicile` | **Domicile & E-Domicile** | DC Office / KP CFC | Khyber Pakhtunkhwa | [pmru.kp.gov.pk](https://pmru.kp.gov.pk/e-domicile.php) |
+| **CNIC & NICOP** | New card, renewal, correction, lost card, overseas ID | NADRA | Pakistan | [nadra.gov.pk](https://www.nadra.gov.pk/identityDocument/cnic) |
+| **Passport** | New passport, online renewal and related rules | DGIP | Pakistan | [dgip.gov.pk](https://dgip.gov.pk/eServices/online-passport.php) |
+| **Vehicle & Tax** | Registration documents, token tax and related steps | KP Excise & Taxation | Khyber Pakhtunkhwa | [kpexcise.gov.pk](https://www.kpexcise.gov.pk/new/mvtax/) |
+| **Domicile** | Application checklist, CFC and e-Domicile submission | DC Office / KP CFC | Khyber Pakhtunkhwa | [pmru.kp.gov.pk](https://pmru.kp.gov.pk/e-domicile.php) |
+
+## Features for citizens
+
+- **No account needed.** Open the app and ask.
+- **Ask in English or Roman Urdu.**
+- **Step-by-step answer cards** with a plain summary.
+- **Interactive document checklist** to tick off before visiting the office.
+- **Official source links** and a **Last Verified** date on answers.
+- **Copy or print** a guide.
+- **Saved history** in a chat-style sidebar.
+- **Report outdated information** in one click.
+- **Personal-ID protection:** CNIC, passport, mobile and OTP patterns are blocked.
+- **Light and dark themes**, on desktop and mobile.
+
+![Answer card with steps, document checklist and citations](docs/assets/answer-card.png)
+<sub>Answer card shown in the app's demo (preview) mode with sample data.</sub>
+
+| Official sources | Mobile |
+| :---: | :---: |
+| <img src="docs/assets/official-sources.png" alt="Official sources panel" width="640"> | <img src="docs/assets/mobile.png" alt="Mobile home page" width="220"> |
+
+## Features for administrators
+
+- **Secure sign-in** at [`/admin`](https://gov-guide.onrender.com/admin), with no public sign-up.
+- **Upload guides** (PDF, Markdown or pasted text) per department.
+- **Automatic versioning:** the previous version is marked superseded and saved answers are cleared.
+- **Report and drift triage:** review citizen reports and source-change alerts.
+- **Overview and telemetry:** statistics and system health.
+- **Maintenance:** clear a department's cache or trigger a Render redeploy.
+
+![Admin console](docs/assets/admin-console.png)
+
+<sub>Screenshots were taken from a local run of this code. The admin view has no database connected, so it lists no documents.</sub>
 
 ---
 
-## Architecture & $0 Free-Tier Stack
+## Architecture
 
-| Layer | Technology | Responsibility |
-| :--- | :--- | :--- |
-| **Frontend UI** | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS, Motion, Radix Dialog | Public service showcase (no citizen login), ChatGPT-style history sidebar saved on the device, interactive checklists, and Admin CMS (`/admin`). |
-| **Backend API** | FastAPI (Python 3.11+), Pydantic v2, `slowapi`, PyJWT | Citizen Q&A (`/api/query`), Search History (`/api/history`), Outdated Reports (`/api/report-outdated`), and RBAC Admin CMS (`/api/admin/*`). |
-| **Hybrid Retrieval** | Supabase `pgvector` (768-dim HNSW Cosine) + `rank-bm25` + RRF | Pre-filtered `status = 'active'` dense + lexical search fused via Reciprocal Rank Fusion. |
-| **Embeddings** | Google `gemini-embedding-001` (768-dim). Optional OpenRouter `text-embedding-3-small` fallback, **off by default** (`OPENROUTER_EMBEDDING_FALLBACK=true` turns it on; vectors from different models cannot be compared) | Zero local ML RAM footprint (<150 MB total backend RAM). |
-| **LLM Router** | **Groq** (`openai/gpt-oss-120b`) → **Google Gemini** (`gemini-4-hydrogen`) → **OpenRouter** (`openrouter/free`) → **Direct Excerpts** | Automatic failover on HTTP 429, 5xx, timeout, or invalid JSON schema, logged to `llm_events`. |
-| **Database & Auth** | Supabase (PostgreSQL + `pgvector` + Auth) | Stores `departments`, `documents`, `document_chunks`, `query_cache`, `search_history`, `outdated_reports`, and `llm_events`. |
-| **Automation** | GitHub Actions (`.github/workflows/check_sources.yml`) | Daily cron (`0 2 * * *` UTC) SHA-256 drift detection on the official pages each guide uses (see [Data and Daily Check](#data-and-daily-check)). |
+![System architecture](docs/assets/architecture.svg)
 
----
+### How a question is handled
 
-## Security, Privacy & Role Separation
-
-- **Dual-Layer PII Guardrail**: Client and server regex filters block 13-digit CNIC numbers, passport numbers, and OTP codes (`HTTP 400`) before reaching any LLM, cache, or log.
-- **Citizen Access**: No account and no login. Anyone can browse all 4 departments and ask questions right away. Chat history is kept in the browser on that device only (plus an anonymous session id).
-- **Admin Access (`/admin`)**: Protected by fixed Administrator credentials (`ADMIN_USERNAME` / `ADMIN_PASSWORD` in `backend/.env`, `POST /api/admin/login`) with **no Google OAuth** and **no public sign-up**. Standard citizen tokens receive `HTTP 403` on all `/api/admin/*` routes.
-
----
-
-## Repository Structure
-
-```text
-gov-guide/
-├── backend/
-│   ├── app/
-│   │   ├── api/               # citizen.py, admin.py, health.py
-│   │   ├── core/              # config.py, auth.py, cache.py, guardrails.py, llm_router.py, schemas.py
-│   │   ├── db/                # schema.sql (7 Postgres + pgvector tables), supabase_client.py
-│   │   ├── ingestion/         # parser.py, chunker.py, sync_job.py (load guides, daily check), cache_hooks.py
-│   │   ├── retrieval/         # pgvector_store.py, bm25_index.py, hybrid_retriever.py
-│   │   └── main.py            # FastAPI entrypoint, CORS & rate limiting
-│   ├── scripts/               # check_setup.py, search_eval.py, export_snapshot.py
-│   ├── tests/                 # pytest suite (guardrails, LLM fallback, RBAC, supersession, ingestion, search test, section sources)
-│   ├── .env.example
-│   └── requirements.txt
-├── frontend/
-│   ├── src/app/               # / (Citizen Portal), /login, /admin
-│   ├── src/components/        # ChatSidebar, AnswerCard, ServiceCardsGrid, AuthModal, etc.
-│   └── src/lib/               # api.ts, supabase.ts, constants.ts, pii-guard.ts, types.ts
-├── data/verified_guides/      # Curated official Markdown guides (nadra, dgip_passport, vehicle_traffic, domicile)
-├── docs/                      # data-track-review.md (what was checked, what is unconfirmed)
-├── supabase/migrations/       # 001_init_schema.sql, 002_documents_live_hash.sql
-├── backups/                   # local snapshots from scripts.export_snapshot (ignored by git)
-└── .github/workflows/         # check_sources.yml (daily SHA-256 check)
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as Citizen
+    participant W as Next.js app
+    participant A as FastAPI
+    participant D as Supabase
+    participant L as LLM providers
+    C->>W: Ask a question
+    W->>W: Block personal IDs
+    W->>A: POST /api/query
+    A->>A: Rate limit and ID check
+    A->>D: Look up cached answer
+    alt Cache hit
+        D-->>A: Saved answer
+    else Cache miss
+        A->>D: Vector search (active guides only)
+        A->>A: BM25 search and rank fusion (top 5)
+        A->>L: Question and retrieved text
+        L-->>A: Structured answer
+        A->>A: Keep only retrieved source links
+        A->>D: Cache the answer
+    end
+    A-->>W: Answer, sources, last verified date
+    W-->>C: Answer card and checklist
 ```
 
+If nothing relevant is found, or the question is outside the four services, GovGuide says so and links to the official portals.
+
+### How information stays current
+
+```mermaid
+flowchart LR
+    G[Verified guides] --> K[Chunk by section] --> E[Embed] --> S[(Supabase)]
+    U[Admin upload] --> K
+    T[Daily GitHub Action] --> H{Official page changed?}
+    H -- Yes --> R[Open a report]
+    R --> P[A person reviews it]
+    P --> U
+    H -- No --> V[Verified unchanged]
+```
+
+The daily check never edits a guide by itself. See [its limits](#daily-check).
+
+## Technology
+
+| Layer | Technology | Role |
+| :--- | :--- | :--- |
+| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS | Citizen portal and admin console |
+| Backend | FastAPI, Pydantic, slowapi, PyJWT | Q&A, history, reports, admin API |
+| Retrieval | pgvector, `rank-bm25`, Reciprocal Rank Fusion | Meaning and keyword search |
+| Embeddings | Gemini `gemini-embedding-001` (768-dim) | No local ML models to host |
+| Answers | Groq → Gemini → OpenRouter → official excerpts | Automatic failover |
+| Data | Supabase PostgreSQL | Guides, chunks, cache, history, reports, events |
+| Automation | GitHub Actions | Daily source change detection |
+| Hosting | Render (frontend and backend) | Deploys from `main` |
+
+## Security and privacy
+
+- Personal-ID patterns are filtered in the browser and again on the server, before any AI call.
+- Questions are rate limited (15 per minute per IP) and reports too (5 per minute).
+- Admin routes need an administrator token.
+- Questions and answers are saved in the database under an anonymous session ID. No name or account is asked for.
+
+## Quality checks
+
+The backend has a `pytest` suite (97 tests passing when this README was written) covering model fallback, access control, guardrails and ingestion. The frontend tests cover the personal-ID filter (12 tests).
+
 ---
 
-## Local Setup & Running
+## Run it locally
 
 ### 1. Clone & Configure Supabase
 1. Run [backend/app/db/schema.sql](backend/app/db/schema.sql) in your **Supabase SQL Editor** (enables `pgvector`, creates all 7 tables + `match_active_chunks` RPC, and seeds the 4 departments). On a database that already exists, run [supabase/migrations/002_documents_live_hash.sql](supabase/migrations/002_documents_live_hash.sql) instead (it adds `documents.live_hash` for the daily check; safe to run twice).
@@ -112,6 +194,35 @@ cd ..\frontend
 npm test
 npm run lint
 npm run build
+```
+
+---
+
+## Project structure
+
+```text
+gov-guide/
+├── backend/
+│   ├── app/
+│   │   ├── api/               # citizen.py, admin.py, health.py
+│   │   ├── core/              # config.py, auth.py, cache.py, guardrails.py, llm_router.py, schemas.py
+│   │   ├── db/                # schema.sql (7 Postgres + pgvector tables), supabase_client.py
+│   │   ├── ingestion/         # parser.py, chunker.py, sync_job.py (load guides, daily check), cache_hooks.py
+│   │   ├── retrieval/         # pgvector_store.py, bm25_index.py, hybrid_retriever.py
+│   │   └── main.py            # FastAPI entrypoint, CORS & rate limiting
+│   ├── scripts/               # check_setup.py, search_eval.py, export_snapshot.py
+│   ├── tests/                 # pytest suite (guardrails, LLM fallback, RBAC, supersession, ingestion, search test, section sources)
+│   ├── .env.example
+│   └── requirements.txt
+├── frontend/
+│   ├── src/app/               # / (Citizen Portal), /login, /admin
+│   ├── src/components/        # ChatSidebar, AnswerCard, ServiceCardsGrid, etc.
+│   └── src/lib/               # api.ts, constants.ts, pii-guard.ts, types.ts
+├── data/verified_guides/      # Curated official Markdown guides (nadra, dgip_passport, vehicle_traffic, domicile)
+├── docs/                      # assets/ (screenshots, diagram), data-track-review.md
+├── supabase/migrations/       # 001_init_schema.sql, 002_documents_live_hash.sql
+├── backups/                   # local snapshots from scripts.export_snapshot (ignored by git)
+└── .github/workflows/         # check_sources.yml (daily SHA-256 check)
 ```
 
 ---
@@ -168,3 +279,9 @@ It prints the top score and the rank of the right chunk for each question, and t
   2. An uploaded document is gone: upload its text again in the Admin console. The text is in the snapshot under `chunks`, in the `chunk_text` of each section.
   3. Whole database lost: create a new Supabase project, run `schema.sql`, fill `backend/.env`, then run `--seed-local`.
 - **Before the demo:** run `check_setup`, ask one question for each of the four services, and run the snapshot.
+
+---
+
+## Disclaimer
+
+GovGuide is an independent project and is not an official government service. Always confirm fees and requirements on the linked official portal.
