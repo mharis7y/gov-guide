@@ -85,6 +85,16 @@
       "q": "motorcycle number plate price",
       "doc_id": "kp-excise-vehicle-v1",
       "must_contain": "461"
+    },
+    {
+      "q": "In KP, how much advance tax does a non-filer pay to register a new 1600cc car?",
+      "doc_id": "kp-excise-vehicle-v1",
+      "must_contain": "6.00%"
+    },
+    {
+      "q": "How much federal tax is collected with the yearly token tax for a 1600 cc car, non-filer?",
+      "doc_id": "kp-excise-vehicle-v1",
+      "must_contain": "Rs 9,000"
     }
   ],
   "off_topic": [
