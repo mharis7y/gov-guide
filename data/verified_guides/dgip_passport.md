@@ -79,7 +79,7 @@ Courier time to remote areas in Pakistan and to missions abroad is not counted.
 - If the old passport was lost: police report with the previous passport number.
 - DGI&P note: in case of doubt about national status, more documents may be asked.
 
-## 2.8 Renewal, Changes, Lost and Damaged Passports (Official DGI&P pages)
+## 2.8 Renewing a Passport and Changing Name, Father's Name or Date of Birth (Official DGI&P pages)
 **Renewal**
 - DGI&P says there is no restriction on renewing before expiry. A new passport with full validity can be issued even if the old one has not expired. A statement giving the reason may be asked.
 - Online renewal is open to Inland and Overseas Pakistanis. Apply online if your passport has expired or has less than 1 year of validity left. The particulars must match your previous passport and NADRA record, and you must still hold the previous passport.
@@ -90,6 +90,8 @@ Courier time to remote areas in Pakistan and to missions abroad is not counted.
 - A new name or date of birth needs the revised original CNIC. For date of birth, a birth certificate or matriculation certificate may also be given for checking.
 - If name, father name and date of birth all change together, the case goes to DGI&P Islamabad for approval.
 - A new photograph means a new passport with a fresh fee. The old passport is cancelled.
+
+## 2.9 Lost Passport, Damaged Passport and Exhausted Pages (Official DGI&P pages)
 **Lost passport**
 - Report to the police. Pay the fee for the loss at the bank.
 - First loss: double fee. Second loss: quadruple fee. Third loss: the RPO refers the case to DGI&P Islamabad.
@@ -97,6 +99,8 @@ Courier time to remote areas in Pakistan and to missions abroad is not counted.
 **Damaged passport or exhausted pages**
 - A damaged passport is replaced after you pay the fee and bring the documents.
 - If pages are used up, apply for a new passport (36, 72 or 100 pages). 72 and 100 pages cost more.
+
+## 2.10 Passport Office Timings, Where to Apply and 24/7 Processing (Official DGI&P pages)
 **Office timings**
 Most RPOs: Monday to Friday, 8:00 am to 4:00 pm, with a prayer and lunch break from 1:00 pm to 1:30 pm. Closed on public holidays. Some offices (RPO G-10/4 Islamabad, RPO Garden Town Lahore, RPO Awami Markaz Karachi, NADRA Mega Centers) have other timings. Any citizen may apply at any Passport Office, whatever address is on the CNIC/NICOP (Passport Rule 6, 2021). Applicants abroad can use the Pakistan Mission for renewal, changes, lost, damaged and pages-exhausted cases.
 **24/7 passport processing:** all three shifts (morning 08:00 to 16:00, evening 16:00 to 24:00, night 24:00 to 08:00), Monday to Sunday, at RPO G-10/4 (Senior Citizen Branch) Islamabad, RPO Garden Town Lahore, Egerton Road Mega Center Lahore, RPO Awami Markaz Karachi, and the Nazimabad and Siemens Chowrangi Mega Centers in Karachi. Morning and evening shifts only: Peco Road and Sanda Road Mega Centers (Lahore) and the RPOs in Faisalabad, Gujranwala, Multan, Bahawalpur, Peshawar, Rawalpindi, Hyderabad and Quetta.

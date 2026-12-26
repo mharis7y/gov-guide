@@ -34,9 +34,8 @@ The page does not explain how "value of the vehicle" is decided. Ask the distric
 
 Source: https://www.kpexcise.gov.pk/new/mvtax/ (read 25 Dec 2026)
 
-## 3.3 Advance Tax (Withholding Tax) on Motor Vehicles — FBR Rates for Filers and Non-Filers
-Advance income tax on motor vehicles is a **federal tax** (Section 231B of the Income Tax Ordinance, 2001). The rates are set by the Federal Board of Revenue (FBR), not by the Khyber Pakhtunkhwa Excise department. The rates in this section come only from the FBR "Withholding Income Tax Rate Card", marked "updated up to June 30, 2026 as per Finance Act, 2026". The KP Excise website does not publish or confirm these rates. The Excise office collects the tax when a vehicle is registered or transferred.
-https://download1.fbr.gov.pk/Docs/202681113864992WithholdingTaxRatesCard2027.pdf
+## 3.3 Advance Tax (Withholding Tax) on Motor Vehicles — Who Sets It and Which Rule Applies (FBR)
+Advance income tax on motor vehicles is a **federal tax** (Section 231B of the Income Tax Ordinance, 2001). The rates are set by the Federal Board of Revenue (FBR), not by the Khyber Pakhtunkhwa Excise department. The rates in sections 3.3 to 3.3B come only from the FBR "Withholding Income Tax Rate Card", marked "updated up to June 30, 2026 as per Finance Act, 2026". The KP Excise website does not publish or confirm these rates. The Excise office collects the tax when a vehicle is registered or transferred.
 "ATL" means the person is on the Active Taxpayer List (a filer). "Non-ATL" means a non-filer, who pays a higher rate.
 
 **Note:** the KP Excise Motor Vehicle Tax page (https://www.kpexcise.gov.pk/new/mvtax/) still shows an older-looking table with fixed rupee amounts (for example Rs 10,000 filer / Rs 30,000 non-filer for up to 850 cc). Those amounts do not appear on the FBR 2026 card, so a person who opens the KP Excise page will see different numbers. The rates below are the FBR's alone. To know which rate applies to a particular vehicle, ask the district Excise office.
@@ -47,7 +46,12 @@ https://download1.fbr.gov.pk/Docs/202681113864992WithholdingTaxRatesCard2027.pdf
 - **231B(2A)** at registration of a locally manufactured vehicle that the first buyer sold before it was registered.
 - **231B(3)** collected by the **manufacturer** when it sells a car or jeep: a percentage of the value (same rates as 231B(1)).
 
-**Sub-sections 231B(1) and 231B(3): percent of the value of the vehicle (registration, and sale by the manufacturer)**
+Rates: 231B(1) and 231B(3) in section 3.3.1, 231B(2) in section 3.3A, 231B(2A) in section 3.3B.
+
+Source: https://download1.fbr.gov.pk/Docs/202681113864992WithholdingTaxRatesCard2027.pdf (FBR Withholding Income Tax Rate Card, updated up to 30 June 2026)
+
+## 3.3.1 Advance Tax at Registration: Percent of the Vehicle Value for Filers and Non-Filers (Section 231B(1) and 231B(3), FBR 2026 Card)
+This table gives the advance tax as a percent of the value of the vehicle, for ATL (filer) and non-ATL (non-filer) owners. It applies at the registration of a motor vehicle (231B(1)) and when a manufacturer sells a car or jeep (231B(3)). Find the row for the engine capacity in cc; for example, a 1600 cc car belongs in the row "1301 cc to 1600 cc".
 
 | Engine capacity | ATL (filer) | Non-ATL (non-filer) |
 |---|---|---|
